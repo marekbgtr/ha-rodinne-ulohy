@@ -1,20 +1,18 @@
-## Nové v 0.6.1
+## Nové v 0.6.2
 
-- Rodič → Nastavenia → Upozornenia v HA: zapnutie/vypnutie súhrnu čakajúcich žiadostí.
-  Vypnutie ihneď odstráni súhrn, zapnutie zobrazí stále čakajúce žiadosti.
-  Mobilné automatizácie zostávajú nezávislé.
-- Aktualizovaný príklad mobilnej automatizácie pridáva **Schváliť** a **Otvoriť rodičovskú kartu**.
-  Kliknutie na samotnú správu tiež otvorí rodičovský dashboard.
-- Nová administrátorská akcia `family_quests.approve_notification` overí konkrétnu
-  čakajúcu žiadosť. Staré upozornenie nemôže schváliť nové splnenie po vrátení úlohy.
+Prehľadnejšia správa v **Rodič → Úlohy**:
 
-Po aktualizácii cez HACS reštartujte HA a obnovte dashboard. Pre mobil nahraďte starú
-notifikačnú automatizáciu súborom examples/parent-notifications.yaml a doplňte akciu
-mobilu a cestu rodičovského dashboardu. Samotná aktualizácia integrácie nemení automatizácie.
+- Predvolený zoznam podľa skupín s rozbalením/zbalením a počtom úloh.
+- Skupiny rešpektujú poradie z rodičovských nastavení; úlohy v skupine sú abecedne.
+- Prepínač **Abecedne A–Z** zobrazí všetky úlohy v jednom zozname.
+- Rovnaké názvy sú pri sebe; pri zhode názvu sú denné varianty pred víkendovými.
+- Pod názvom vidno konkrétne dni a termín alebo označenie víkendu. Zostáva viditeľná
+  skupina, spôsob plnenia a aktívnosť.
+- Zbalenie a zvolený pohľad sa zachovajú pri obnovení dát a návrate do zoznamu počas
+  otvorenia karty. Po úplnom načítaní stránky sa použije predvolený skupinový pohľad.
 
-Tlačidlo Schváliť platí počas behu automatizácie, najviac 24 hodín; reštart HA alebo
-znovunačítanie automatizácií čakanie zruší. Otvorenie karty zostáva dostupné.
-Schválenie úlohy zachová body podľa času splnenia; plné body navyše uznajte v karte.
+Pravidlá úloh, body, detské karty a notifikačné automatizácie sa nemenia.
+Aktualizácia cez HACS → reštart HA → obnovenie dashboardu. Automatizácie netreba meniť.
 
-Overenie: 135 Python testov, test logiky karty, syntax Python/JavaScript a YAML.
-Živý HA a doručenie na fyzický mobil neboli dostupné na overenie.
+Overenie: test logiky karty pokrýva rovnaké názvy, harmonogramy, zbalenie, prepínanie
+pohľadov a otvorenie správnej úlohy na úpravu. Živý HA a fyzický tablet neboli dostupné.

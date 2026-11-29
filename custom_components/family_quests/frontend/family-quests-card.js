@@ -1,4 +1,4 @@
-/* Rodinné úlohy 0.6.1 — dependency-free Lovelace card. */
+/* Rodinné úlohy 0.6.2 — dependency-free Lovelace card. */
 (function () {
   "use strict";
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -34,6 +34,8 @@
       this.attachShadow({mode:"open"});
       this._tab = "today";
       this._week = 0;
+      this._taskSort = "group";
+      this._closedTaskGroups = Object.create(null);
       this._person = "";
       this._busy = false;
       this._loading = false;
@@ -270,12 +272,41 @@
       html += '<details class="maintenance"><summary>Prechod z testovania do ostrej prevádzky</summary><p class="hint">Vynuluje body a vymaže splnenia, históriu a žiadosti o odmeny celej domácnosti. Zachová profily, definície úloh a odmien aj poradie skupín. Obnoviť ich bude možné iba zo zálohy HA.</p>'+button('Pripraviť vymazanie testovania','reset-editor','','negative')+'</details>';
       return html;
     }
+    taskSchedule(t) {
+      if(t.frequency==='weekend') return 'Víkend Pi–Ne · do nedele '+t.due;
+      if(t.frequency==='weekly') return 'Raz za týždeň · Po–Ne';
+      if(t.frequency==='ongoing') return 'Bez termínu';
+      if(t.frequency==='once') return 'Jednorazovo · do '+t.date+' '+t.due;
+      var selected=(t.days||[]).map(d=>days[d]).join(', ');
+      return selected+' · '+(t.frequency==='repeat'?'Viackrát za deň':'do '+t.due);
+    }
+    taskSettings() {
+      var order={daily:0,repeat:1,weekend:2,weekly:3,once:4,ongoing:5};
+      var tasks=this._data.tasks.slice().sort((a,b)=>
+        a.name.localeCompare(b.name,'sk',{sensitivity:'base',numeric:true}) ||
+        (order[a.frequency]-order[b.frequency]) || this.taskSchedule(a).localeCompare(this.taskSchedule(b),'sk') ||
+        (a.group||'').localeCompare(b.group||'','sk') || a.id.localeCompare(b.id));
+      var html=button('+ Nová úloha','edit-task','', 'primary')+
+        '<nav aria-label="Zoradenie úloh">'+button('Podľa skupiny','task-sort',attr('sort','group'),this._taskSort==='group'?'selected':'')+
+        button('Abecedne A–Z','task-sort',attr('sort','name'),this._taskSort==='name'?'selected':'')+'</nav>';
+      if(!tasks.length)return html+'<div class="empty">Zatiaľ žiadne úlohy. Pridaj prvú úlohu.</div>';
+      var row=t=>'<div class="task"><span class="task-icon">'+esc(t.icon)+'</span><div class="grow"><h3>'+esc(t.name)+'</h3><small>'+esc(this.taskSchedule(t))+'</small><small>'+esc(t.group||'Úlohy')+' · '+esc(modes[t.mode])+' · '+(t.active?'Aktívna':'Neaktívna')+'</small></div>'+button('Upraviť','edit-task',attr('id',t.id))+'</div>';
+      if(this._taskSort==='name')return html+tasks.map(row).join('');
+      var groups=Object.create(null);
+      tasks.forEach(t=>{var g=t.group||'Úlohy';(groups[g]||(groups[g]=[])).push(t);});
+      var names=(this._data.group_order||[]).filter(g=>Object.prototype.hasOwnProperty.call(groups,g));
+      Object.keys(groups).filter(g=>names.indexOf(g)<0).sort((a,b)=>a.localeCompare(b,'sk')).forEach(g=>names.push(g));
+      return html+names.map(g=>{
+        var open=!this._closedTaskGroups[g];
+        return '<section class="task-settings-group">'+button((open?'− ':'+ ')+esc(g)+' ('+groups[g].length+')','task-group',attr('group',g)+' aria-expanded="'+open+'"','task-group-heading')+(open?groups[g].map(row).join(''):'')+'</section>';
+      }).join('');
+    }
     admin(p) {
       var result = '<nav>' + [['today','Dnes'],['tasks','Úlohy'],['rewards','Odmeny'],['people','Účastníci'],['history','História'],['stats','Štatistiky'],['settings','Nastavenia']].map(x => button(x[1],'tab',attr('tab',x[0]),this._tab===x[0]?'selected':'')).join('') + '</nav>';
       if (this._tab === 'settings') return result + this.settings();
       if (this._tab === 'stats') return result + this.statistics(p);
       if (this._tab === 'people') return result + button('+ Pridať účastníka','edit-person','', 'primary') + this._data.people.map(x => '<div class="task"><div class="grow"><h3>' + esc(x.name) + ' ' + esc(x.symbol) + '</h3><small>' + (x.active?'Aktívny':'Neaktívny') + ' · ' + x.balance + ' bodov</small></div>' + button('Upraviť','edit-person',attr('id',x.id)) + '</div>').join('');
-      if (this._tab === 'tasks') return result + button('+ Nová úloha','edit-task','', 'primary') + this._data.tasks.map(t => '<div class="task"><span class="task-icon">' + esc(t.icon) + '</span><div class="grow"><h3>' + esc(t.name) + '</h3><small>' + esc(modes[t.mode]) + ' · ' + esc(({repeat:'Viackrát za deň',weekend:'Raz za víkend',weekly:'Raz za týždeň',ongoing:'Bez termínu',once:'Do ' + t.date,daily:t.due})[t.frequency]) + ' · ' + (t.active?'Aktívna':'Neaktívna') + '</small></div>' + button('Upraviť','edit-task',attr('id',t.id)) + '</div>').join('');
+      if (this._tab === 'tasks') return result + this.taskSettings();
       if (!p) return result + '<div class="empty">Začni pridaním účastníka.</div>';
       if (this._tab === 'rewards') return result + this.rewardList(p,true) + this.approvedRewards();
       if (this._tab === 'history') return result + '<p class="hint">Posledných 100 bodových udalostí domácnosti. Úplná história zostáva uložená v HA.</p>' + this._data.history.filter(e => Object.prototype.hasOwnProperty.call(e.deltas,p.id)).map(e => '<div class="history"><div class="grow"><b>' + esc(e.reason) + '</b><small>' + esc(new Date(e.at).toLocaleString('sk-SK')) + (e.reversed_by ? ' · vrátené' : '') + '</small></div><strong>' + (e.deltas[p.id]>=0?'+':'') + e.deltas[p.id] + ' ' + esc(p.symbol) + '</strong>' + (e.kind==='manual'&&!e.reversed_by ? button('↶','reverse-adjustment',attr('id',e.id),'quiet') : '') + '</div>').join('');
@@ -369,6 +400,8 @@
       if(a==='reset-editor') {this._editor={type:'reset',value:{}};this.render();return;}
       if(a==='refresh') {this._error='';this.refresh();return;}
       if(a==='person') {this._person=d.id;this.render();return;}
+      if(a==='task-sort') {this._taskSort=d.sort==='name'?'name':'group';this.render();return;}
+      if(a==='task-group') {this._closedTaskGroups[d.group]=!this._closedTaskGroups[d.group];this.render();return;}
       if(a==='tab') {this._tab=d.tab;this._editor=null;this.render();return;}
       if(a==='cancel') {this._editor=null;this._error='';this.refresh();return;}
       if(a.indexOf('edit-')===0) {
@@ -403,8 +436,8 @@
         html+=this.header(p,admin);
         html+=this._editor?this.editor():(admin?this.admin(p):this._config.mode==='stats'?this.statistics(p):this.child(p));
       }
-      html+='<footer>Rodinné úlohy · 0.6.1</footer></div>';
-      this.shadowRoot.innerHTML='<style>'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>';
+      html+='<footer>Rodinné úlohy · 0.6.2</footer></div>';
+      this.shadowRoot.innerHTML='<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>';
       if(this._busy)this.shadowRoot.querySelectorAll('button').forEach(b=>{b.disabled=true;});
     }
   }

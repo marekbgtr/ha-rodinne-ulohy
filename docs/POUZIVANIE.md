@@ -31,6 +31,16 @@ symbolu znamená 1 bod. Rozdelenie nemusí byť rovnaké a celú cenu môže zap
 - V štatistikách sa každý príspevok započíta do rezervovaných/využitých bodov daného
   účastníka. Vrátenie príspevku zruší jeho účinok na hodnotenie.
 
+## Od verzie 0.6.2: zoradenie úloh
+
+V **Rodič → Úlohy** prepínajte **Podľa skupiny** a **Abecedne A–Z**.
+Kliknutím na názov skupiny ju zbalíte/rozbalíte; číslo uvádza počet jej úloh vrátane
+neaktívnych. Skupiny používajú poradie z Nastavení, vnútri sú úlohy abecedne.
+Abecedný pohľad spojí všetky skupiny do jedného zoznamu. Úlohy s rovnakým názvom sú
+pri sebe; odlišujú ich dni a čas, napríklad Po–Št oproti víkendu Pi–Ne.
+Voľba pohľadu a zbalenie zostávajú počas otvorenia karty, aj pri obnovovaní dát.
+Po úplnom obnovení stránky sa zoznam vráti do skupinového pohľadu s otvorenými skupinami.
+
 ## Od verzie 0.6.1: nastavenie upozornení
 
 V **Rodič → Nastavenia → Upozornenia v HA** môžete súhrn vypnúť alebo zapnúť.

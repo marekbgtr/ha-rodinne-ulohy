@@ -12,6 +12,10 @@ Bez závislosti od ChoreOps, ďalšieho servera alebo platenej služby.
 
 **[Inštalácia a aktualizácie](docs/INSTALACIA.md)** · **[Podrobný návod](docs/POUZIVANIE.md)** · **[Príklady kariet](examples)** · **[História verzií](CHANGELOG.md)**
 
+## Nové v 0.6.2
+
+Správa úloh podľa rozbalovacích skupín alebo abecedne, s jasným označením dní a víkendov.
+
 ## Nové v 0.6.1
 
 Prepínanie upozornení v HA, mobilné schválenie a otvorenie rodičovskej karty z notifikácie.
