@@ -1,4 +1,4 @@
-/* Rodinné úlohy 0.6.2 — dependency-free Lovelace card. */
+/* Rodinné úlohy 0.6.3 — dependency-free Lovelace card. */
 (function () {
   "use strict";
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -8,7 +8,7 @@
   var attr = function (key, val) { return 'data-' + key + '="' + esc(val) + '"'; };
   var field = function (label, name, value, type, extra) { return '<label>' + esc(label) + '<input name="' + name + '" type="' + (type || 'text') + '" value="' + esc(value) + '" ' + (extra || '') + '></label>'; };
   var check = function (label, name, checked, value) { return '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(value == null ? 'yes' : value) + '" ' + (checked ? 'checked' : '') + '>' + esc(label) + '</label>'; };
-  var select = function (label, name, value, choices) { return '<label>' + esc(label) + '<select name="' + name + '">' + Object.keys(choices).map(function (key) { return '<option value="' + esc(key) + '" ' + (key === value ? 'selected' : '') + '>' + esc(choices[key]) + '</option>'; }).join('') + '</select></label>'; };
+  var select = function (label, name, value, choices) { return '<label>' + esc(label) + '<select name="' + name + '">' + Object.keys(choices).map(function (key) { return '<option value="' + esc(key) + '" ' + (key === String(value) ? 'selected' : '') + '>' + esc(choices[key]) + '</option>'; }).join('') + '</select></label>'; };
 
   // Inline paths work without Android emoji/icon fonts or external downloads.
   var svg = function (body, filled) { return '<svg class="fq-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="'+(filled?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg>'; };
@@ -43,6 +43,11 @@
       this._editor = null;
       this.shadowRoot.addEventListener("click", (ev) => this.click(ev));
       this.shadowRoot.addEventListener("submit", (ev) => this.submit(ev));
+      this.shadowRoot.addEventListener("change", (ev) => {
+        if(this._editor && this._editor.type==="task" && ev.target.name==="frequency") {
+          this._editor.value=this.readTaskForm(ev.target.form);this.render();
+        }
+      });
     }
     setConfig(config) {
       if (config.mode && ["child", "admin", "stats"].indexOf(config.mode) < 0) throw new Error("mode musí byť child, admin alebo stats");
@@ -113,6 +118,8 @@
       if (!p || (!admin && status === "other")) return '';
       var labels = {done:"Hotovo", approval:"Čaká na rodiča", waiting:"Čaká na ostatných", exempt:"Ospravedlnené", other:"Splnil niekto iný", missed:"Čas vypršal"};
       var late = Date.now() > Date.parse(occ.due), points = late ? occ.task.late_points : occ.task.points;
+      var needsFull = !m.full_points && !m.exempt && status !== 'other' &&
+        (m.submitted ? !!occ.due && Date.parse(m.submitted)>Date.parse(occ.due) && occ.task.late_points<occ.task.points : late || status==='missed');
       var data = attr("oid", occ.id) + ' ' + attr("pid", pid);
       var shownPoints = m.full_points ? occ.task.points : m.submitted ? ((!occ.due || Date.parse(m.submitted) <= Date.parse(occ.due)) ? occ.task.points : occ.task.late_points) : points;
       if (m.award && occ.task.mode === 'together' && occ.task.split) {
@@ -120,7 +127,7 @@
         var pool = Math.min.apply(null, eligible.map(id => (occ.members[id].full_points || !occ.due || Date.parse(occ.members[id].submitted) <= Date.parse(occ.due)) ? occ.task.points : occ.task.late_points));
         shownPoints = Math.floor(pool / eligible.length) + (eligible.indexOf(pid) < pool % eligible.length ? 1 : 0);
       }
-      var deadline = occ.task.frequency === 'weekend' ? 'Víkend · do nedele ' + occ.task.due : occ.task.frequency === 'weekly' ? 'Tento týždeň · do nedele' : occ.task.frequency === 'ongoing' ? 'Bez termínu' : (occ.task.frequency === 'once' ? 'Do ' + occ.task.date + ' · ' : 'do ') + occ.task.due;
+      var deadline = occ.task.frequency === 'weekend' ? 'Viacdňová '+days[occ.task.interval_start==null?4:occ.task.interval_start]+'–'+days[occ.task.interval_end==null?6:occ.task.interval_end]+' · do '+occ.task.due : occ.task.frequency === 'weekly' ? 'Tento týždeň · do nedele' : occ.task.frequency === 'ongoing' ? 'Bez termínu' : (occ.task.frequency === 'once' ? 'Do ' + occ.task.date + ' · ' : 'do ') + occ.task.due;
       var details = esc(deadline) + ' · ' + shownPoints + ' ' + esc(p.symbol);
       if (status !== "open") details = labels[status] + ' · ' + details;
       if (m.full_points) details += ' · Plné body uznal rodič';
@@ -128,7 +135,7 @@
       var controls = '';
       if (admin) {
         if (m.exempt) controls += button('Zrušiť ospravedlnenie','unexempt',data,'quiet');
-        if (!m.exempt && status !== 'other' && !m.full_points && (late || status === 'missed')) controls += button('Uznať za plné body','approve_full',data,'positive');
+        if (needsFull) controls += button('Uznať za plné body','approve_full',data,'positive');
         if (status === "approval") controls += button('Schváliť', 'approve', data, 'positive');
         if (m.submitted) controls += button('↶ Vrátiť', 'undo', data, 'quiet');
         else if (!m.exempt && status !== "other") controls += button('Ospravedlniť', 'exempt', data, 'quiet');
@@ -136,7 +143,7 @@
       else controls = '<span class="status-icon" aria-label="' + esc(labels[status]) + '">' + (status === "done" ? tokenIcon(p.symbol,true) : stateIcon(status)) + '</span>';
       if (!admin && this._data.admin) {
         if (status === 'approval') controls += button('Schváliť','approve',data,'positive');
-        if (!m.exempt && status !== 'other' && !m.full_points && (late || status === 'missed')) controls += button('Uznať za plné body','approve_full',data,'positive');
+        if (needsFull) controls += button('Uznať za plné body','approve_full',data,'positive');
       }
       return '<div class="task ' + status + '"><span class="task-icon">' + esc(occ.task.icon) + '</span><div class="grow"><h3>' + esc(occ.task.name) + '</h3><div class="muted">' + details + '</div>' + (admin && m.exempt ? '<small>' + esc(m.exempt_reason) + '</small>' : '') + '</div><div class="actions">' + controls + '</div></div>';
     }
@@ -273,7 +280,7 @@
       return html;
     }
     taskSchedule(t) {
-      if(t.frequency==='weekend') return 'Víkend Pi–Ne · do nedele '+t.due;
+      if(t.frequency==='weekend') return 'Viacdňová '+days[t.interval_start==null?4:t.interval_start]+'–'+days[t.interval_end==null?6:t.interval_end]+' · do '+t.due;
       if(t.frequency==='weekly') return 'Raz za týždeň · Po–Ne';
       if(t.frequency==='ongoing') return 'Bez termínu';
       if(t.frequency==='once') return 'Jednorazovo · do '+t.date+' '+t.due;
@@ -336,7 +343,23 @@
         body=field('Symbol','symbol',v.symbol,'text','required list="symbols" maxlength="16"') + field('Názov','unit',v.unit,'text','required maxlength="40"') + '<p class="hint">Napríklad ❤️ Srdiečka, 🐴 Koníky alebo ⭐ Hviezdičky. Počet bodov zostane rovnaký.</p>';
       } else if(type==='task') {
         title=v.id?'Upraviť úlohu':'Nová úloha';
-        body=field('Názov','name',v.name||'','text','required maxlength="100"') + field('Ikona (emoji)','icon',v.icon||'✓','text','required maxlength="16"') + select('Spôsob plnenia','mode',v.mode||'independent',modes) + check('Všetci aktívni účastníci','everyone',v.everyone!==false) + '<div class="checks">' + this._data.people.map(p=>check(p.name,'people',(v.people||[]).indexOf(p.id)>=0,p.id)).join('') + '</div><small>Výber jednotlivcov platí po vypnutí „Všetci“.</small>' + select('Opakovanie','frequency',v.frequency||'daily',{daily:'Vybrané dni v týždni',repeat:'Viackrát za deň',weekend:'Raz za víkend (piatok – nedeľa)',weekly:'Raz za týždeň (ľubovoľný deň)',once:'Dlhodobá / jednorazová do dátumu',ongoing:'Bez termínu (jednorazovo)'}) + '<div class="checks">' + days.map((d,i)=>check(d,'days',(v.days||[0,1,2,3,4,5,6]).indexOf(i)>=0,i)).join('') + '</div>' + '<p class="hint">Víkend: jedna úloha od piatka do nedele; termín a uzávierka platia v nedeľu. Ďalší piatok vznikne nová. Výber dní platí len pre denné úlohy. Týždenná úloha trvá od pondelka do nedele, bez oneskorených bodov. Bez termínu zostáva otvorená do splnenia, bez postihu. Dátum a časy pri dlhodobej úlohe určujú jej koniec; dostupná je ihneď.</p>' + '<details><summary>Viackrát za deň – nastavenia</summary><p class="hint">Plnenie počas celého dňa vo vybrané dni. Body za každé splnenie; iba Každý samostatne alebo Na striedačku. Denné časy sa ignorujú. Postih sa vyhodnotí raz po polnoci, iba ak nie je splnený cieľ.</p>' + field('Denný limit (0 = bez limitu)','repeat_limit',v.repeat_limit==null?4:v.repeat_limit,'number','min="0" max="100"') + field('Denný cieľ (0 = dobrovoľná úloha)','repeat_goal',v.repeat_goal||0,'number','min="0" max="100"') + field('Odstup splnení v minútach','repeat_gap',v.repeat_gap==null?5:v.repeat_gap,'number','min="0" max="1440"') + '</details>' + field('Konečný dátum dlhodobej úlohy','date',v.date||this._data.today,'date','required') + '<div class="form-grid">' + field('Splniť načas do','due',v.due||'19:45','time','required') + field('Uzavrieť úlohu o','cutoff',v.cutoff||'22:00','time','required') + field('Body načas','points',v.points==null?1:v.points,'number','min="0" max="10000" required') + '</div><details><summary>Rozšírené nastavenia</summary><div class="form-grid">' + field('Body po termíne','late_points',v.late_points||0,'number','min="0" required') + field('Postih za nesplnenie','penalty',v.penalty||0,'number','min="0" required') + field('Rutina / skupina','group',v.group||'') + '</div>' + check('Vyžaduje schválenie rodičom','approval',!!v.approval) + check('Spoločnú odmenu rozdeliť medzi účastníkov','split',!!v.split) + check('Úloha je aktívna','active',v.active!==false) + '</details><p class="hint">Pri „Kto prvý“ ostatní nedostávajú postih. Spoločné delenie: zvyšné celé body idú podľa poradia profilov. Dnešná rozpracovaná úloha si zachová pôvodné pravidlá; úprava sa prejaví v ďalšom výskyte. Bez aktivity sa upraví aj dnes.</p>';
+        var freq=v.frequency||'daily', timed=['daily','weekend','once'].indexOf(freq)>=0;
+        body=field('Názov','name',v.name||'','text','required maxlength="100"') + field('Ikona (emoji)','icon',v.icon||'✓','text','required maxlength="16"') + select('Spôsob plnenia','mode',v.mode||'independent',modes) + check('Všetci aktívni účastníci','everyone',v.everyone!==false) + '<div class="checks">' + this._data.people.map(p=>check(p.name,'people',(v.people||[]).indexOf(p.id)>=0,p.id)).join('') + '</div><small>Výber jednotlivcov platí po vypnutí „Všetci“.</small>';
+        body+=select('Opakovanie','frequency',freq,{daily:'Vybrané dni v týždni',repeat:'Viackrát za deň',weekend:'Viacdňová – raz počas intervalu',weekly:'Raz za týždeň (Po–Ne)',once:'Dlhodobá / jednorazová do dátumu',ongoing:'Bez termínu (jednorazovo)'});
+        if(freq==='daily'||freq==='repeat') body+='<div class="checks">'+days.map((d,i)=>check(d,'days',(v.days||[0,1,2,3,4,5,6]).indexOf(i)>=0,i)).join('')+'</div>';
+        if(freq==='weekend') {
+          var dayOptions={};days.forEach((d,i)=>dayOptions[i]=d);
+          body+='<div class="form-grid">'+select('Od dňa','interval_start',v.interval_start==null?4:v.interval_start,dayOptions)+select('Do dňa','interval_end',v.interval_end==null?6:v.interval_end,dayOptions)+'</div><p class="hint">Stačí jedno splnenie počas súvislého intervalu. Termín a uzávierka platia v posledný deň. Opakuje sa každý týždeň; interval môže prechádzať cez nedeľu.</p>';
+        }
+        if(freq==='weekly') body+='<p class="hint">Jedno splnenie od pondelka do nedele. Uzavrie sa na konci nedele, bez neskorých bodov.</p>';
+        if(freq==='ongoing') body+='<p class="hint">Zostáva otvorená do splnenia, bez termínu a bez postihu.</p>';
+        if(freq==='once') body+=field('Konečný dátum','date',v.date||this._data.today,'date','required')+'<p class="hint">Dostupná ihneď až do uzávierky v zadaný dátum.</p>';
+        if(timed) body+='<div class="form-grid">'+field(freq==='weekend'?'V posledný deň načas do':'Splniť načas do','due',v.due||'19:45','time','required')+field('Uzavrieť úlohu o','cutoff',v.cutoff||'22:00','time','required')+'</div>';
+        if(freq==='repeat') body+='<details open><summary>Viackrát za deň – nastavenia</summary><p class="hint">Plnenie počas celého dňa. Iba Každý samostatne alebo Na striedačku. Postih sa vyhodnotí po skončení dňa, ak sa nesplní denný cieľ.</p>'+field('Denný limit (0 = bez limitu)','repeat_limit',v.repeat_limit==null?4:v.repeat_limit,'number','min="0" max="100"')+field('Denný cieľ (0 = dobrovoľná úloha)','repeat_goal',v.repeat_goal||0,'number','min="0" max="100"')+field('Odstup splnení v minútach','repeat_gap',v.repeat_gap==null?5:v.repeat_gap,'number','min="0" max="1440"')+'</details>';
+        body+=field(timed?'Body načas':'Body za splnenie','points',v.points==null?1:v.points,'number','min="0" max="10000" required');
+        if(timed)body+=field('Body po termíne','late_points',v.late_points||0,'number','min="0" required');
+        if(freq!=='ongoing')body+=field('Postih za nesplnenie','penalty',v.penalty||0,'number','min="0" required');
+        body+='<details><summary>Rozšírené nastavenia</summary>'+field('Rutina / skupina','group',v.group||'')+check('Vyžaduje schválenie rodičom','approval',!!v.approval)+check('Spoločnú odmenu rozdeliť medzi účastníkov','split',!!v.split)+check('Úloha je aktívna','active',v.active!==false)+'</details><p class="hint">Zmeny rozpracovanej úlohy platia pre ďalší výskyt. Pri „Kto prvý“ ostatní nedostávajú postih.</p>';
       } else if(type==='reward') {
         title=v.id?'Upraviť odmenu':'Nová odmena';
         var tasks={"":"Vyber úlohu"}; this._data.tasks.forEach(t=>{tasks[t.id]=t.name;});
@@ -352,6 +375,16 @@
       }
       return '<div class="editor"><h2>'+title+'</h2><form><datalist id="symbols"><option value="⭐"><option value="❤️"><option value="🐴"><option value="💎"><option value="🦖"></datalist>'+body+'<div class="form-actions"><button class="primary" type="submit">Uložiť</button>'+button('Zrušiť','cancel','','quiet')+'</div></form></div>';
     }
+    readTaskForm(form) {
+      var fd=new FormData(form), old=this._editor.value||{}, data=Object.assign({},old);
+      var defaults={name:'',icon:'✓',group:'',mode:'independent',frequency:'daily',date:this._data.today,due:'19:45',cutoff:'22:00',points:1,late_points:0,penalty:0,repeat_limit:4,repeat_goal:0,repeat_gap:5,interval_start:4,interval_end:6};
+      Object.keys(defaults).forEach(n=>{data[n]=fd.has(n)?fd.get(n):(old[n]==null?defaults[n]:old[n]);});
+      ['points','late_points','penalty','repeat_limit','repeat_goal','repeat_gap','interval_start','interval_end'].forEach(n=>data[n]=Number(data[n]));
+      ['everyone','approval','split','active'].forEach(n=>data[n]=fd.has(n));
+      data.people=fd.getAll('people');
+      data.days=['daily','repeat'].indexOf(old.frequency||'daily')>=0?fd.getAll('days').map(Number):(old.days||[0,1,2,3,4,5,6]);
+      return data;
+    }
     async submit(ev) {
       ev.preventDefault();
       var ed=this._editor; if(!ed||this._busy)return;
@@ -364,10 +397,9 @@
       if(ed.type==='person') { action='save_person'; ['name','symbol','unit','avatar'].forEach(n=>data[n]=get(n)); data.active=yes('active'); data.show_statistics=yes('show_statistics'); }
       if(ed.type==='symbols') { action='set_symbol'; data={person:ed.value.id,symbol:get('symbol'),unit:get('unit')}; }
       if(ed.type==='task') {
-        action='save_task'; ['name','icon','group','mode','frequency','date','due','cutoff'].forEach(n=>data[n]=get(n));
-        ['everyone','approval','split','active'].forEach(n=>data[n]=yes(n));
-        ['points','late_points','penalty','repeat_limit','repeat_goal','repeat_gap'].forEach(n=>data[n]=num(n));
-        data.days=fd.getAll('days').map(Number); data.people=fd.getAll('people');
+        action='save_task';data=this.readTaskForm(ev.target);
+        if(['daily','once','weekend'].indexOf(data.frequency)<0)data.late_points=0;
+        if(data.frequency==='ongoing')data.penalty=0;
       }
       if(ed.type==='reward') { action='save_reward'; ['name','icon','kind','task'].forEach(n=>data[n]=get(n)); data.cost=num('cost'); data.on_time=yes('on_time'); data.active=yes('active'); data.shared=yes('shared'); }
       if(ed.type==='contribution') {action='contribute_reward';data={person:ed.value.pid,reward:ed.value.rid,amount:num('amount')};}
@@ -436,7 +468,7 @@
         html+=this.header(p,admin);
         html+=this._editor?this.editor():(admin?this.admin(p):this._config.mode==='stats'?this.statistics(p):this.child(p));
       }
-      html+='<footer>Rodinné úlohy · 0.6.2</footer></div>';
+      html+='<footer>Rodinné úlohy · 0.6.3</footer></div>';
       this.shadowRoot.innerHTML='<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>';
       if(this._busy)this.shadowRoot.querySelectorAll('button').forEach(b=>{b.disabled=true;});
     }

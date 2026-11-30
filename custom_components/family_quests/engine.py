@@ -104,7 +104,7 @@ class Engine:
         if not task["active"] or day < date.fromisoformat(task["start"]):
             return False
         if task["frequency"] == "weekend":
-            return day.weekday() >= 4
+            return (day.weekday() - task.get("interval_start", 4)) % 7 <= (task.get("interval_end", 6) - task.get("interval_start", 4)) % 7
         if task["frequency"] == "once":
             return day.isoformat() <= task["date"]
         return task["frequency"] not in ("daily", "repeat") or day.weekday() in task["days"]
@@ -137,7 +137,7 @@ class Engine:
         frequency = task["frequency"]
         period = day
         if frequency == "weekend":
-            period = day - timedelta(days=day.weekday() - 4)
+            period = day - timedelta(days=(day.weekday() - task.get("interval_start", 4)) % 7)
         elif frequency == "weekly":
             period = day - timedelta(days=day.weekday())
         elif frequency == "once":
@@ -151,7 +151,7 @@ class Engine:
         if frequency == "repeat":
             due = cutoff = datetime.combine(period + timedelta(days=1), time.min, self.zone)
         elif frequency == "weekend":
-            end = period + timedelta(days=2)
+            end = period + timedelta(days=(task.get("interval_end", 6) - task.get("interval_start", 4)) % 7)
             due = datetime.combine(end, clock(task["due"]), self.zone)
             cutoff = datetime.combine(end, clock(task["cutoff"]), self.zone)
         elif frequency == "weekly":
@@ -165,7 +165,8 @@ class Engine:
         if task["mode"] == "rotation" and people:
             start = date.fromisoformat(task["start"])
             if frequency in ("weekly", "weekend"):
-                turns = (period - (start - timedelta(days=start.weekday()))).days // 7
+                anchor = start - timedelta(days=(start.weekday() - (task.get("interval_start", 4) if frequency == "weekend" else 0)) % 7)
+                turns = (period - anchor).days // 7
             else:
                 turns = sum((start + timedelta(days=i)).weekday() in task["days"] for i in range((day-start).days))
             people = [people[turns % len(people)]]
@@ -457,6 +458,8 @@ class Engine:
         require(mode in ("independent", "first", "together", "rotation"), "Neplatný režim.")
         frequency = args.get("frequency", "daily")
         require(frequency in ("daily", "once", "weekly", "weekend", "ongoing", "repeat"), "Neplatné opakovanie.")
+        interval_start = integer(args.get("interval_start", old.get("interval_start", 4) if old else 4), "Začiatok intervalu", 0, 6)
+        interval_end = integer(args.get("interval_end", old.get("interval_end", 6) if old else 6), "Koniec intervalu", 0, 6)
         days = args.get("days", list(range(7)))
         require(isinstance(days, list) and (bool(days) or frequency not in ("daily", "repeat")) and all(type(d) is int and 0 <= d <= 6 for d in days), "Vyber dni v týždni.")
         people = args.get("people", [])
@@ -485,7 +488,7 @@ class Engine:
             require(not repeat_limit or repeat_goal <= repeat_limit, "Denný cieľ nesmie prekročiť limit.")
         task = {"id": tid, "name": text(args["name"], "Názov"), "icon": text(args.get("icon", "✓"), "Ikona", 16),
                 "group": text(args.get("group", ""), "Rutina", 50, empty=True),
-                "mode": mode, "frequency": frequency, "days": sorted(set(days)), "people": list(dict.fromkeys(people)),
+                "mode": mode, "frequency": frequency, "interval_start": interval_start, "interval_end": interval_end, "days": sorted(set(days)), "people": list(dict.fromkeys(people)),
                 "everyone": everyone, "due": due, "cutoff": cutoff, "date": task_date,
                 "points": points, "late_points": late,
                 "repeat_limit": repeat_limit, "repeat_goal": repeat_goal, "repeat_gap": repeat_gap,
@@ -499,6 +502,8 @@ class Engine:
         touched = lambda o: any(m["submitted"] or m["exempt"] or m["penalty"] or m.get("attempts") for m in o["members"].values())
         if old and any(touched(o) for o in current):
             require(frequency == old["frequency"] and task_date == old["date"], "Rozpracovanej úlohe nemožno zmeniť opakovanie alebo dátum. Vytvor novú úlohu.")
+            if frequency == "weekend":
+                require(interval_start == old.get("interval_start", 4) and interval_end == old.get("interval_end", 6), "Rozpracovanej úlohe nemožno meniť dni intervalu. Vytvor novú úlohu.")
             self.s["tasks"][tid] = task
             return
         self.s["tasks"][tid] = task

@@ -1,5 +1,6 @@
 """Serialized durable transactions. No success response before disk save."""
 import asyncio
+import hashlib
 from copy import deepcopy
 from datetime import datetime, timezone
 import logging
@@ -73,6 +74,7 @@ class Controller:
                     try:
                         self.hass.bus.async_fire("family_quests_reward_requested", {
                             "config_entry_id": self.entry.entry_id,
+                            "notification_tag": "fq_" + self.entry.entry_id + "_reward_" + req_id,
                             "request_id": req_id,
                             "person_id": req["person"],
                             "person_name": ", ".join(self.engine.person(pid)["name"] for pid in self.engine.contributions(req)) if req.get("shared") else person["name"],
@@ -95,6 +97,16 @@ class Controller:
                             self.hass.bus.async_fire("family_quests_task_approval_requested", payload)
                         except Exception:
                             _LOGGER.exception("Splnenie je uložené, ale udalosť upozornenia zlyhala")
+                cleared = [p["notification_tag"] for k, p in previous.items() if k not in pending]
+                cleared += ["fq_" + self.entry.entry_id + "_reward_" + rid
+                            for rid, req in before["requests"].items()
+                            if req["status"] == "pending" and self.engine.s["requests"].get(rid, {}).get("status") != "pending"]
+                for tag in cleared:
+                    try:
+                        self.hass.bus.async_fire("family_quests_notification_cleared", {
+                            "config_entry_id": self.entry.entry_id, "notification_tag": tag})
+                    except Exception:
+                        _LOGGER.exception("Zmena je uložená, ale odstránenie mobilného upozornenia zlyhalo")
                 await self.update_notification(pending)
             return self.engine.snapshot(now, admin)
 
@@ -111,6 +123,7 @@ class Controller:
                     attempt = record.get("id", "")
                     key = (oid, pid, attempt, record["submitted"])
                     pending[key] = {"config_entry_id": self.entry.entry_id,
+                        "notification_tag": "fq_" + self.entry.entry_id + "_task_" + hashlib.sha256(repr(key).encode()).hexdigest()[:32],
                         "occurrence_id": oid, "person_id": pid,
                         "person_name": state["people"][pid]["name"],
                         "task_id": occ["task"]["id"], "task_name": occ["task"]["name"],

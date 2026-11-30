@@ -12,6 +12,12 @@ Bez závislosti od ChoreOps, ďalšieho servera alebo platenej služby.
 
 **[Inštalácia a aktualizácie](docs/INSTALACIA.md)** · **[Podrobný návod](docs/POUZIVANIE.md)** · **[Príklady kariet](examples)** · **[História verzií](CHANGELOG.md)**
 
+## Nové v 0.6.3
+
+Viacdňové úlohy s výberom intervalu dní, jednoduchší formulár a opravené rodičovské
+tlačidlá. Mobilná automatizácia podporuje rýchlejšie doručenie a odstránenie vybavenej
+žiadosti. [Nastavenie a aktualizácia](docs/POUZIVANIE.md).
+
 ## Nové v 0.6.2
 
 Správa úloh podľa rozbalovacích skupín alebo abecedne, s jasným označením dní a víkendov.
@@ -32,7 +38,7 @@ tlačidlá priamo na detskej karte. [Nastavenie a príklady](docs/POUZIVANIE.md)
 | --- | --- |
 | Splnenie úlohy jedným kliknutím | Správa úloh a odmien cez formuláre |
 | Vlastná karta, fotografia a symbol bodov | Bonusy, mínusové body a presné vrátenie |
-| Denné, víkendové, týždenné aj dlhodobé úlohy | Termín, uzávierka a ospravedlnenie |
+| Denné, viacdňové, týždenné aj dlhodobé úlohy | Termín, uzávierka a ospravedlnenie |
 | Spoločné zbieranie na odmenu | Schválenie plných bodov aj po termíne |
 | Voliteľné štatistiky a cieľ odmeny | Týždenné vyhodnotenie a poradie skupín |
 

@@ -1,5 +1,5 @@
-# Vyžaduje Rodinné úlohy >= 0.6.1 a HA Companion na rodičovskom mobile.
-# Nahraď notify.mobile_app_tvoj_mobil (na jednom mieste) a parent_path nižšie.
+# Vyžaduje Rodinné úlohy >= 0.6.3 a HA Companion na rodičovskom mobile.
+# Nahraď notify.mobile_app_tvoj_mobil (na oboch miestach) a parent_path nižšie.
 # Nahraď pôvodnú automatizáciu; nespúšťaj obe súčasne.
 # Schválenie platí 24 hodín, do reštartu HA alebo znovunačítania automatizácií.
 # Potom stále funguje otvorenie rodičovskej karty.
@@ -11,6 +11,9 @@ triggers:
   - trigger: event
     event_type: family_quests_task_approval_requested
     id: task
+  - trigger: event
+    event_type: family_quests_notification_cleared
+    id: cleared
 conditions: []
 actions:
   - variables:
@@ -18,6 +21,17 @@ actions:
       approval_action: "{{ 'FAMILY_QUESTS_APPROVE_' ~ context.id }}"
       request_data: "{{ trigger.event.data }}"
       request_kind: "{{ trigger.id }}"
+      notification_tag: "{{ trigger.event.data.notification_tag }}"
+  - if: "{{ request_kind == 'cleared' }}"
+    then:
+      - action: notify.mobile_app_tvoj_mobil
+        data:
+          message: clear_notification
+          data:
+            tag: "{{ notification_tag }}"
+            priority: high
+            ttl: 0
+      - stop: Žiadosť bola vybavená
   - action: notify.mobile_app_tvoj_mobil
     data:
       title: >-
@@ -29,7 +43,9 @@ actions:
           {{ request_data.person_name }} dokončil(a): {{ request_data.task_name }}.
         {% endif %}
       data:
-        tag: "{{ approval_action }}"
+        tag: "{{ notification_tag }}"
+        priority: high
+        ttl: 0
         clickAction: "{{ parent_path }}"
         url: "{{ parent_path }}"
         actions:
@@ -44,8 +60,16 @@ actions:
         event_type: mobile_app_notification_action
         event_data:
           action: "{{ approval_action }}"
+        id: approve
+      - trigger: event
+        event_type: family_quests_notification_cleared
+        event_data:
+          notification_tag: "{{ notification_tag }}"
+        id: cleared
     timeout: '24:00:00'
     continue_on_timeout: false
+  - condition: template
+    value_template: "{{ wait.trigger.id == 'approve' }}"
   - choose:
       - conditions: "{{ request_kind == 'reward' }}"
         sequence:

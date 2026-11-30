@@ -91,7 +91,7 @@ class ApprovalNotifications(unittest.IsolatedAsyncioTestCase):
         from test_controller import NOW
         occ=self.c.engine.s['occurrences'][self.oid];occ['task']['approval']=True
         def event(name,payload):
-            self.assertEqual(name,'family_quests_task_approval_requested')
+            self.assertIn(name,('family_quests_task_approval_requested','family_quests_notification_cleared'))
             self.assertTrue(self.c.store.saved['occurrences'][self.oid]['members'][self.a]['submitted'])
         self.c.hass.bus.async_fire.side_effect=event
         await self.send();await self.send()

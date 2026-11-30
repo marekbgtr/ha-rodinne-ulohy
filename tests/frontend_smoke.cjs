@@ -87,7 +87,7 @@ const data={version:1,admin:true,today,now:new Date().toISOString(),people:[{id:
  card._editor=null;card._data=structuredClone(data);card.setConfig({mode:'child',person:'Maty'});card._tab='today';
  const weekend=structuredClone(sample);weekend.task.frequency='weekend';weekend.task.due='19:00';weekend.members.a={submitted:new Date().toISOString(),confirmed:false,award:null,exempt:false};
  card._data.occurrences=[weekend];card.render();
- assert(card.shadowRoot.innerHTML.includes('Víkend · do nedele 19:00'));
+ assert(card.shadowRoot.innerHTML.includes('Viacdňová Pi–Ne · do 19:00'));
  assert(card.shadowRoot.innerHTML.includes('data-action="approve"'));assert(card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
  card._data.admin=false;card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="approve"'));assert(!card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
  card._data.admin=true;card.setConfig({mode:'admin'});card._tab='rewards';
@@ -104,12 +104,34 @@ const data={version:1,admin:true,today,now:new Date().toISOString(),people:[{id:
  let list=card.shadowRoot.innerHTML;
  assert(list.indexOf('data-id="daily"')<list.indexOf('data-id="weekend"'));
  assert(list.indexOf('data-id="alpha"')<list.indexOf('data-id="daily"'));
- assert(list.includes('Po, Ut, St, Št · do 19:00'));assert(list.includes('Víkend Pi–Ne · do nedele 19:00'));
+ assert(list.includes('Po, Ut, St, Št · do 19:00'));assert(list.includes('Viacdňová Pi–Ne · do 19:00'));
  click('task-group',{group:'Škola'});card.render();assert(!card.shadowRoot.innerHTML.includes('data-id="daily"'));assert(card.shadowRoot.innerHTML.includes('data-id="zuby"'));
  click('task-sort',{sort:'name'});list=card.shadowRoot.innerHTML;assert(list.includes('data-id="daily"'));assert(!list.includes('task-group-heading" data-action'));
  assert.equal(card._data.tasks.map(t=>t.id).join(','),originalOrder);
  click('task-sort',{sort:'group'});assert(!card.shadowRoot.innerHTML.includes('data-id="daily"'));
  click('task-group',{group:'Škola'});click('edit-task',{id:'weekend'});assert.equal(card._editor.value.id,'weekend');
+ // Conditional recurrence fields and preserving unsaved changes while switching.
+ for(const frequency of ['daily','repeat','weekend','weekly','once','ongoing']) {
+   card._editor={type:'task',value:{frequency,interval_start:2,interval_end:4}};card.render();
+   const form=card.shadowRoot.innerHTML;
+   assert.equal(form.includes('name="days"'),['daily','repeat'].includes(frequency));
+   assert.equal(form.includes('name="due"'),['daily','weekend','once'].includes(frequency));
+   assert.equal(form.includes('name="date"'),frequency==='once');
+   assert.equal(form.includes('name="repeat_limit"'),frequency==='repeat');
+   assert.equal(form.includes('name="interval_start"'),frequency==='weekend');
+   if(frequency==='weekend')assert(form.includes('<option value="2" selected>St'));
+ }
+ card._editor={type:'task',value:{frequency:'daily',days:[0,1],late_points:1,penalty:2}};
+ const draft=card.readTaskForm({name:'Zmenený názov',frequency:'weekend',points:'3',late_points:'1',days:['0','3'],approval:'yes',active:'yes',people:['a']});
+ assert.equal(draft.name,'Zmenený názov');assert.equal(draft.days.join(','),'0,3');assert.equal(draft.approval,true);assert.equal(draft.everyone,false);
+ card._editor.value=draft;
+ const draft2=card.readTaskForm({name:draft.name,frequency:'daily',interval_start:'2',interval_end:'4',active:'yes',people:['a']});
+ assert.equal(draft2.days.join(','),'0,3');assert.equal(draft2.interval_start,2);assert.equal(draft2.late_points,1);
+ card._editor=null;card._data=structuredClone(data);card.setConfig({mode:'child',person:'Maty'});card._tab='today';
+ const timely=structuredClone(sample);timely.task.frequency='daily';timely.members.a={submitted:new Date(Date.parse(timely.due)-1000).toISOString(),confirmed:true,award:'full',exempt:false};
+ card._data.occurrences=[timely];card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
+ timely.members.a.submitted=new Date(Date.parse(timely.due)+1000).toISOString();card.render();assert(card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
+ timely.task.late_points=timely.task.points;card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
  const offline=new Registered();offline.setConfig({mode:'child'});offline._hass={callWS:async()=>{throw Error('Offline');}};await offline.refresh();offline.click({target:{closest(){return {disabled:false,dataset:{action:'refresh'}};}}});
  await new Promise(resolve=>setImmediate(resolve));assert(offline.shadowRoot.innerHTML.includes('Offline'));
  console.log('PASS: card render/navigation, symbol submission, task form numeric conversion, admin gate, escaping and refresh before data. DOM substitute only.');

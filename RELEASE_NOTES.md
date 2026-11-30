@@ -1,18 +1,26 @@
-## Nové v 0.6.2
+## Nové v 0.6.3
 
-Prehľadnejšia správa v **Rodič → Úlohy**:
+- **Viacdňové úlohy** nahrádzajú pevný víkend. Vyberte **Od dňa / Do dňa**, napríklad
+  streda–piatok alebo sobota–utorok. Stačí jedno splnenie za interval, každý týždeň.
+  Termín plných bodov aj uzávierka platia v posledný deň intervalu.
+- Existujúce víkendové úlohy zostávajú piatok–nedeľa; história a body sa zachovajú.
+  Dni rozpracovaného intervalu nemožno zmeniť, aby nevzniklo duplicitné splnenie.
+- Formulár zobrazuje iba nastavenia pre zvolené opakovanie. Pri prepínaní zachová
+  rozpísané hodnoty; dátum, dni, časy a limity sa navzájom nepletú.
+- Tlačidlo **Uznať za plné body** sa nezobrazuje pri včas splnenej úlohe ani tam,
+  kde sú body po termíne rovnaké ako plné body.
+- Mobilná automatizácia používa vysokú prioritu a odstráni upozornenie pri vybavení
+  žiadosti aj na inom zariadení. Každé splnenie má vlastnú značku upozornenia.
 
-- Predvolený zoznam podľa skupín s rozbalením/zbalením a počtom úloh.
-- Skupiny rešpektujú poradie z rodičovských nastavení; úlohy v skupine sú abecedne.
-- Prepínač **Abecedne A–Z** zobrazí všetky úlohy v jednom zozname.
-- Rovnaké názvy sú pri sebe; pri zhode názvu sú denné varianty pred víkendovými.
-- Pod názvom vidno konkrétne dni a termín alebo označenie víkendu. Zostáva viditeľná
-  skupina, spôsob plnenia a aktívnosť.
-- Zbalenie a zvolený pohľad sa zachovajú pri obnovení dát a návrate do zoznamu počas
-  otvorenia karty. Po úplnom načítaní stránky sa použije predvolený skupinový pohľad.
+Aktualizácia: **HACS → 0.6.3 → reštart HA → obnovenie dashboardu**.
+Pre mobilné zmeny nahraďte pôvodnú automatizáciu súborom
+`examples/parent-notifications.yaml` a nastavte mobil na oboch miestach a cestu k rodičovi.
+Starú aj novú automatizáciu nespúšťajte súčasne. Samotné HACS automatizáciu nemení.
 
-Pravidlá úloh, body, detské karty a notifikačné automatizácie sa nemenia.
-Aktualizácia cez HACS → reštart HA → obnovenie dashboardu. Automatizácie netreba meniť.
+Vysoká priorita s `ttl: 0` pomáha pri uspávaní Androidu; pri nedostupnom telefóne
+sa správa neuchová na neskoršie doručenie. Žiadosti zostávajú v rodičovskej karte.
+Odstránenie upozornenia tiež závisí od doručenia telefónu. Už doručené staré správy
+z predchádzajúcej verzie odstráňte ručne.
 
-Overenie: test logiky karty pokrýva rovnaké názvy, harmonogramy, zbalenie, prepínanie
-pohľadov a otvorenie správnej úlohy na úpravu. Živý HA a fyzický tablet neboli dostupné.
+Overené: 146 Python testov, kontrola syntaxe JS, test logiky formulára a karty,
+parsovanie YAML a zostavenie ZIP. Živý HA, S21 a M2 neboli dostupné na testovanie.

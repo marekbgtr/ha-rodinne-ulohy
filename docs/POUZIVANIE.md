@@ -31,6 +31,27 @@ symbolu znamená 1 bod. Rozdelenie nemusí byť rovnaké a celú cenu môže zap
 - V štatistikách sa každý príspevok započíta do rezervovaných/využitých bodov daného
   účastníka. Vrátenie príspevku zruší jeho účinok na hodnotenie.
 
+## Od verzie 0.6.3: jednoduchší formulár a viacdňové úlohy
+
+Pri **Opakovaní** sa zobrazia iba súvisiace polia:
+
+| Druh | Nastavenie |
+| --- | --- |
+| Vybrané dni v týždni | Dni, termín a uzávierka každý vybraný deň |
+| Viackrát za deň | Dni, denný limit, cieľ a odstup splnení |
+| Viacdňová | Od dňa / Do dňa; termín a uzávierka v posledný deň |
+| Raz za týždeň | Jeden výskyt Po–Ne, uzavretie na konci nedele |
+| Dlhodobá / jednorazová | Konečný dátum, termín a uzávierka |
+| Bez termínu | Otvorená do splnenia, bez postihu |
+
+**Viacdňová** používa súvislý interval, ktorý sa opakuje každý týždeň. Môže prechádzať
+cez koniec týždňa: sobota–utorok. Rovnaký začiatok a koniec znamená jeden deň.
+Od začiatku do termínu v posledný deň sú plné body, potom neskoré body a pri uzávierke
+postih za nesplnenie. Napríklad streda–piatok, načas do piatka 19:00, uzavretie 22:00.
+Pôvodné víkendové úlohy automaticky používajú piatok–nedeľu a nezískajú nový výskyt
+ani ďalšie body. Zmena dní už rozpracovaného intervalu je blokovaná; vytvorte novú úlohu
+alebo zmeňte nastavenie mimo aktívneho intervalu.
+
 ## Od verzie 0.6.2: zoradenie úloh
 
 V **Rodič → Úlohy** prepínajte **Podľa skupiny** a **Abecedne A–Z**.
@@ -49,10 +70,10 @@ zobrazí stále čakajúce úlohy a odmeny. Nastavenie prežije reštart a nemen
 
 ### Schválenie priamo z mobilu
 
-Po aktualizácii na 0.6.1 a reštarte HA nahraďte doterajšiu automatizáciu
+Po aktualizácii na 0.6.3 a reštarte HA nahraďte doterajšiu automatizáciu
 [aktuálnym YAML](../examples/parent-notifications.yaml). Upravte tieto dve hodnoty:
 
-- `notify.mobile_app_tvoj_mobil`: notifikačná akcia rodičovského telefónu.
+- `notify.mobile_app_tvoj_mobil`: notifikačná akcia rodičovského telefónu, na oboch miestach.
 - `parent_path`: cesta k záložke s rodičovskou kartou, napr. `/dashboard-rodina/rodic`.
   Skopírujte skutočnú cestu z adresy pri otvorení svojej rodičovskej záložky.
   Uvedená cesta je príklad, automaticky sa nevytvorí.
@@ -72,6 +93,16 @@ karty; tlačidlo Schváliť v starej správe už nereaguje. Automatizáciu nemo�
 voľbou Spustiť bez udalosti — otestujte ju novou žiadosťou dieťaťa.
 Pri súbežnej zmene dát môže schválenie odmietnuť zastaraný stav; skontrolujte ho v karte.
 
+Od 0.6.3 sa po schválení, zamietnutí alebo zrušení čakajúcej žiadosti odošle príkaz
+na odstránenie príslušnej mobilnej notifikácie, aj keď rodič použil iné zariadenie.
+Pôvodné notifikácie zo staršej verzie odstráňte ručne. Doručenie príkazu je závislé od
+telefónu a siete; pri vypnutom mobile môže upozornenie zostať.
+
+Android používa `priority: high` a `ttl: 0`, podľa [dokumentácie Companion](https://companion.home-assistant.io/docs/notifications/critical-notifications/).
+Pomáha to pri oneskorení po uspatí obrazovky. Pri nedostupnom telefóne sa však správa
+neuchová na neskoršie doručenie; čakajúce žiadosti vždy zostávajú v rodičovskej karte.
+Nastavenie neobchádza režim Nerušiť. Samotná aktualizácia integrácie starý YAML nemení.
+
 Tlačidlo vyžaduje odomknutie na podporovaných systémoch (Android 12+ / iOS).
 Automatizáciu smerujte iba na rodičovský telefón. Notifikácie neposielajte detskému
 telefónu, ak mu nechcete umožniť schvaľovanie. Nová akcia integrácie je registrovaná
@@ -85,8 +116,8 @@ Vytvorte dve úlohy s rovnakými účastníkmi a režimom Každý samostatne:
 
 | Nastavenie | Školské úlohy | Školské úlohy – víkend |
 | --- | --- | --- |
-| Opakovanie | Vybrané dni v týždni | Raz za víkend (piatok – nedeľa) |
-| Dni | Po, Ut, St, Št | Výber dní sa nepoužíva |
+| Opakovanie | Vybrané dni v týždni | Viacdňová – raz počas intervalu |
+| Dni | Po, Ut, St, Št | Od dňa: Pi, Do dňa: Ne |
 | Splniť načas do | 19:00 každý vybraný deň | 19:00 v nedeľu |
 | Uzavrieť úlohu o | napr. 22:00 | napr. 22:00 v nedeľu |
 | Body načas / po termíne / postih | 3 / 1 / 2 | napr. 3 / 1 / 2 |
