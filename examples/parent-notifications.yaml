@@ -51,9 +51,9 @@ actions:
         clickAction: "{{ parent_path }}"
         url: "{{ parent_path }}"
         actions: >-
-          {% set approve = {'action': approval_action, 'title': 'Schváliť', 'authenticationRequired': true} %}
-          {% set full = {'action': full_action, 'title': 'Plné body', 'authenticationRequired': true} %}
-          {% set reject = {'action': reject_action, 'title': 'Vrátiť' if request_kind == 'task' else 'Odmietnuť', 'authenticationRequired': true} %}
+          {%- set approve = {'action': approval_action, 'title': 'Schváliť', 'authenticationRequired': true} -%}
+          {%- set full = {'action': full_action, 'title': 'Plné body', 'authenticationRequired': true} -%}
+          {%- set reject = {'action': reject_action, 'title': 'Vrátiť' if request_kind == 'task' else 'Odmietnuť', 'authenticationRequired': true} -%}
           {{ [approve, full, reject] if request_kind == 'task' else [approve, reject] }}
   - wait_for_trigger:
       - trigger: event

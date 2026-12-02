@@ -28,7 +28,7 @@ na oboch miestach a rodičovskú cestu. Automatizácie nespúšťajte duplicitne
 Pre odpočet pridajte ďalšiu kartu; príklad je `examples/countdown-card.yaml`.
 
 Overenie: 155 Python testov, test logiky karty, syntax JS a zostavenie ZIP.
-Vydávací postup navyše spúšťa Chromium s maketou HA a kontrolu notifikačného YAML.
+Vydávací postup navyše spúšťa Chromium s maketou HA a kontrolu typov hodnôt notifikačného YAML.
 Živý Home Assistant, Huawei M2 a Samsung S21 nie sú súčasťou automatických testov.
 
 ## Nové v 0.6.3
