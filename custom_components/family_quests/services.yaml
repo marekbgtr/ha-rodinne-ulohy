@@ -2,6 +2,12 @@ approve_notification:
   name: Schváliť žiadosť z upozornenia
   description: Schváli čakajúcu odmenu alebo konkrétne splnenie úlohy. Iba správca alebo automatizácia.
   fields:
+    decision:
+      name: Rozhodnutie
+      description: approve = schváliť, full = plné body za úlohu, reject = vrátiť splnenie alebo odmietnuť odmenu. Predvolené approve.
+      selector:
+        select:
+          options: [approve, full, reject]
     kind:
       name: Typ žiadosti
       required: true

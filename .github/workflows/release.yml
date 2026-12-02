@@ -30,6 +30,10 @@ jobs:
       - run: python -m compileall -q custom_components
       - run: node --check custom_components/family_quests/frontend/family-quests-card.js
       - run: node tests/frontend_smoke.cjs
+      - run: python -m pip install playwright PyYAML Jinja2
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser_smoke.py
+      - run: python tests/notification_yaml.py
       - name: Package and validate version
         run: python scripts/package_release.py
       - name: Publish release

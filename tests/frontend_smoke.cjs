@@ -1,8 +1,8 @@
 /* Card logic tests with a minimal DOM substitute; not a browser/layout test. */
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-let Registered;
-class Element { attachShadow(){this.shadowRoot={innerHTML:'',addEventListener(){},querySelectorAll(){return[];}};} }
-const context={HTMLElement:Element,customElements:{get(){return false;},define(n,c){Registered=c;}},window:{customCards:[],confirm(){return true;}},console,setInterval,clearInterval,Date,Math,FormData:class {constructor(form){this.data=form;}get(n){return this.data[n]??null;}has(n){return n in this.data;}getAll(n){return this.data[n]||[];}}};
+let Registered;const registry={};
+class Element { attachShadow(){this.shadowRoot={innerHTML:'',listeners:{},addEventListener(n,f){this.listeners[n]=f;},querySelectorAll(){return[];}};} }
+const context={HTMLElement:Element,customElements:{get(){return false;},define(n,c){registry[n]=c;Registered=c;}},window:{customCards:[],confirm(){return true;}},console,setInterval,clearInterval,Date,Math,FormData:class {constructor(form){this.data=form;}get(n){return this.data[n]??null;}has(n){return n in this.data;}getAll(n){return this.data[n]||[];}}};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(__dirname+'/../custom_components/family_quests/frontend/family-quests-card.js','utf8'),context);
 const today=new Date().toISOString().slice(0,10);
@@ -132,6 +132,32 @@ const data={version:1,admin:true,today,now:new Date().toISOString(),people:[{id:
  card._data.occurrences=[timely];card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
  timely.members.a.submitted=new Date(Date.parse(timely.due)+1000).toISOString();card.render();assert(card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
  timely.task.late_points=timely.task.points;card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="approve_full"'));
+ // Point bands, child admin exemptions, all-family/date groups and countdown filters.
+ card._data=structuredClone(data);card._editor=null;card._timeOffset=0;
+ const clockTask=structuredClone(timely);clockTask.task.id='clocktask';clockTask.task.due='19:45';clockTask.task.penalty=2;clockTask.task.late_points=1;
+ clockTask.members={a:{submitted:null,confirmed:false,award:null,exempt:false},b:{submitted:null,confirmed:false,award:null,exempt:false}};
+ clockTask.due=new Date(Date.now()+3600000).toISOString();clockTask.cutoff=new Date(Date.now()+7200000).toISOString();
+ card._data.occurrences=[clockTask];card.setConfig({mode:'child',person:'Maty'});card._tab='today';card.render();
+ assert(card.shadowRoot.innerHTML.includes('class="task-deadline"'));assert(card.shadowRoot.innerHTML.includes('Načas 2'));
+ assert(card.shadowRoot.innerHTML.includes('point-current on'));assert(card.shadowRoot.innerHTML.includes('nesplnené −2'));assert(card.shadowRoot.innerHTML.includes('data-action="exempt"'));
+ card._data.admin=false;card.render();assert(!card.shadowRoot.innerHTML.includes('data-action="exempt"'));
+ card._data.people[0].clock_mode='off';card.render();assert(!card.shadowRoot.innerHTML.includes('data-clock'));
+ card._data.people[0].clock_mode='manual';card._data.people[0].clock_size=90;card.render();assert(card.shadowRoot.innerHTML.includes('data-size="90"'));
+ card._data.admin=true;card.setConfig({mode:'admin'});click('today-scope',{scope:'all'});
+ assert(card.shadowRoot.innerHTML.includes('Všetci účastníci'));assert(card.shadowRoot.innerHTML.includes('data-pid="b"'));assert(card.shadowRoot.innerHTML.includes('day-group'));
+ click('person',{id:'a'});assert.equal(card._allToday,false);assert(!card.shadowRoot.innerHTML.includes('data-pid="b"'));
+ card.setConfig({mode:'countdown',person:'all',orientation:'horizontal',tasks:['clocktask']});
+ assert.equal((card.shadowRoot.innerHTML.match(/data-countdown/g)||[]).length,2);
+ clockTask.members.a.submitted=new Date().toISOString();card.render();assert.equal((card.shadowRoot.innerHTML.match(/data-countdown/g)||[]).length,1);
+ clockTask.members.b.exempt=true;card.render();assert(card.shadowRoot.innerHTML.includes('Žiadne nesplnené'));
+ clockTask.members.b.exempt=false;card.setConfig({mode:'countdown',person:'Momo',tasks:[]});assert(!card.shadowRoot.innerHTML.includes('data-countdown'));
+ // Tick only updates text nodes, keeping the surrounding DOM and forms intact.
+ const label={textContent:''}, count={dataset:{due:new Date(Date.now()+65000).toISOString(),cutoff:new Date(Date.now()+120000).toISOString()},parentElement:{querySelector(){return label;}},className:'',textContent:''};
+ const query=card.shadowRoot.querySelectorAll;card.shadowRoot.querySelectorAll=q=>q==='[data-countdown]'?[count]:[];
+ const previousHtml=card.shadowRoot.innerHTML;card.updateClocks();assert(/^00:01:0[56]$/.test(count.textContent));assert.equal(label.textContent,'Do termínu plných bodov');assert.equal(card.shadowRoot.innerHTML,previousHtml);
+ count.dataset.due=new Date(Date.now()-1000).toISOString();card.updateClocks();assert.equal(label.textContent,'Do uzávierky · po termíne');
+ count.dataset.cutoff=new Date(Date.now()-1000).toISOString();card.updateClocks();assert.equal(count.textContent,'Čas vypršal');card.shadowRoot.querySelectorAll=query;
+ const editor=new registry['family-quests-card-editor']();editor._data=structuredClone(data);editor.setConfig({mode:'countdown',orientation:'horizontal',tasks:[]});assert(editor.shadowRoot.innerHTML.includes('Na šírku'));assert(editor.shadowRoot.innerHTML.includes('task-filter')===false);
  const offline=new Registered();offline.setConfig({mode:'child'});offline._hass={callWS:async()=>{throw Error('Offline');}};await offline.refresh();offline.click({target:{closest(){return {disabled:false,dataset:{action:'refresh'}};}}});
  await new Promise(resolve=>setImmediate(resolve));assert(offline.shadowRoot.innerHTML.includes('Offline'));
  console.log('PASS: card render/navigation, symbol submission, task form numeric conversion, admin gate, escaping and refresh before data. DOM substitute only.');

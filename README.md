@@ -12,6 +12,12 @@ Bez závislosti od ChoreOps, ďalšieho servera alebo platenej služby.
 
 **[Inštalácia a aktualizácie](docs/INSTALACIA.md)** · **[Podrobný návod](docs/POUZIVANIE.md)** · **[Príklady kariet](examples)** · **[História verzií](CHANGELOG.md)**
 
+## Nové v 0.7.0
+
+Mobilné rozhodnutia vrátane plných bodov a vrátenia, prehľad všetkých účastníkov podľa dní,
+hodiny v hlavičke a samostatná odpočítavacia karta s grafickým nastavením.
+[Návod a aktualizácia](docs/POUZIVANIE.md) · [Príklad odpočtu](examples/countdown-card.yaml).
+
 ## Nové v 0.6.3
 
 Viacdňové úlohy s výberom intervalu dní, jednoduchší formulár a opravené rodičovské

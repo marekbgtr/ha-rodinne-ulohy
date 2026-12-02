@@ -33,6 +33,7 @@ async def async_setup(hass, config):
     async_register_admin_service(hass, DOMAIN, "approve_notification", approve_notification,
         schema=vol.Schema({
             vol.Required("kind"): vol.In(["task", "reward"]),
+            vol.Optional("decision", default="approve"): vol.In(["approve", "full", "reject"]),
             vol.Optional("request"): str, vol.Optional("occurrence"): str,
             vol.Optional("person"): str, vol.Optional("attempt"): str,
             vol.Optional("submitted_at"): str,

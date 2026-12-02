@@ -1,4 +1,4 @@
-# Vyžaduje Rodinné úlohy >= 0.6.3 a HA Companion na rodičovskom mobile.
+# Vyžaduje Rodinné úlohy >= 0.7.0 a HA Companion na rodičovskom mobile.
 # Nahraď notify.mobile_app_tvoj_mobil (na oboch miestach) a parent_path nižšie.
 # Nahraď pôvodnú automatizáciu; nespúšťaj obe súčasne.
 # Schválenie platí 24 hodín, do reštartu HA alebo znovunačítania automatizácií.
@@ -19,6 +19,8 @@ actions:
   - variables:
       parent_path: /dashboard-rodina/rodic
       approval_action: "{{ 'FAMILY_QUESTS_APPROVE_' ~ context.id }}"
+      full_action: "{{ 'FAMILY_QUESTS_FULL_' ~ context.id }}"
+      reject_action: "{{ 'FAMILY_QUESTS_REJECT_' ~ context.id }}"
       request_data: "{{ trigger.event.data }}"
       request_kind: "{{ trigger.id }}"
       notification_tag: "{{ trigger.event.data.notification_tag }}"
@@ -48,19 +50,27 @@ actions:
         ttl: 0
         clickAction: "{{ parent_path }}"
         url: "{{ parent_path }}"
-        actions:
-          - action: "{{ approval_action }}"
-            title: Schváliť
-            authenticationRequired: true
-          - action: URI
-            title: Otvoriť rodičovskú kartu
-            uri: "{{ parent_path }}"
+        actions: >-
+          {% set approve = {'action': approval_action, 'title': 'Schváliť', 'authenticationRequired': true} %}
+          {% set full = {'action': full_action, 'title': 'Plné body', 'authenticationRequired': true} %}
+          {% set reject = {'action': reject_action, 'title': 'Vrátiť' if request_kind == 'task' else 'Odmietnuť', 'authenticationRequired': true} %}
+          {{ [approve, full, reject] if request_kind == 'task' else [approve, reject] }}
   - wait_for_trigger:
       - trigger: event
         event_type: mobile_app_notification_action
         event_data:
           action: "{{ approval_action }}"
         id: approve
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ full_action }}"
+        id: full
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ reject_action }}"
+        id: reject
       - trigger: event
         event_type: family_quests_notification_cleared
         event_data:
@@ -69,17 +79,19 @@ actions:
     timeout: '24:00:00'
     continue_on_timeout: false
   - condition: template
-    value_template: "{{ wait.trigger.id == 'approve' }}"
+    value_template: "{{ wait.trigger.id in ['approve', 'full', 'reject'] }}"
   - choose:
       - conditions: "{{ request_kind == 'reward' }}"
         sequence:
           - action: family_quests.approve_notification
             data:
+              decision: "{{ wait.trigger.id }}"
               kind: reward
               request: "{{ request_data.request_id }}"
     default:
       - action: family_quests.approve_notification
         data:
+          decision: "{{ wait.trigger.id }}"
           kind: task
           occurrence: "{{ request_data.occurrence_id }}"
           person: "{{ request_data.person_id }}"

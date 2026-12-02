@@ -2,6 +2,7 @@
 Requires optional playwright and Chromium; no live Home Assistant required.
 """
 import asyncio
+import os
 import shutil
 from datetime import datetime
 import importlib.util
@@ -34,7 +35,7 @@ async def main():
             e.s['version']+=1
         return e.snapshot(NOW,is_admin)
     async with async_playwright() as pw:
-        browser=await pw.chromium.launch(headless=True, executable_path=shutil.which("chromium"), args=["--no-process-singleton", "--no-zygote", "--single-process"])
+        browser=await pw.chromium.launch(headless=True, executable_path=os.environ.get("CHROMIUM_PATH"))
         page=await browser.new_page(viewport={'width':1024,'height':1365})
         errors=[];page.on('pageerror',lambda err:errors.append(str(err)))
         await page.expose_function('transport',transport)
@@ -42,6 +43,10 @@ async def main():
         await page.add_script_tag(content=(ROOT/'custom_components/family_quests/frontend/family-quests-card.js').read_text())
         await page.evaluate('''(timestamp)=>{Date.now=()=>timestamp; window.mockHass={states:{},callWS:window.transport}; window.mount=(mode)=>{document.querySelector('#host').innerHTML='';window.card=document.createElement('family-quests-card');card.setConfig({mode});document.querySelector('#host').appendChild(card);card.hass=mockHass;};mount('child');}''',int(NOW.timestamp()*1000))
         await page.get_by_role('heading',name='Maty',exact=True).wait_for()
+        assert await page.locator('.task-deadline').count()==2
+        assert await page.locator('.point-current.on').count()==2
+        assert await page.get_by_role('button',name='Ospravedlniť',exact=True).count()==2
+        assert await page.locator('[data-clock]').inner_text()=='18:00'
         await page.get_by_role('button',name='Splniť: Prezliecť do pyžama').click()
         await page.wait_for_function("card._data.people[0].balance===2")
         assert e.balance(a)==2
@@ -57,6 +62,10 @@ async def main():
         await page.get_by_role('button',name='Úlohy',exact=True).click()
         await page.screenshot(path='/tmp/family-child.png',full_page=True)
         await page.evaluate("mount('admin')")
+        await page.get_by_role('button',name='Všetci',exact=True).click()
+        assert await page.locator('details.day-group[open]').count()==1
+        assert await page.locator('button[data-pid="'+b+'"]').count()>0
+        await page.get_by_role('button',name='Maty',exact=True).click()
         await page.get_by_role('button',name='+2',exact=True).click()
         await page.wait_for_function("card._data.people[0].balance===4")
         await page.get_by_role('button',name='História',exact=True).click()
@@ -92,6 +101,32 @@ async def main():
         await page.get_by_role('heading',name='Maty',exact=True).wait_for()
         assert await page.evaluate('document.documentElement.scrollWidth<=390')
         await page.screenshot(path='/tmp/family-mobile.png',full_page=True)
+        # Header never overflows even with a large manual setting on a narrow phone.
+        assert await page.locator('.header-clock').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+        await page.evaluate("card.setConfig({mode:'countdown',person:'Maty',orientation:'horizontal',tasks:['Umytie zubov']})")
+        assert await page.locator('[data-countdown]').count()==1
+        assert await page.locator('[data-countdown]').inner_text()=='01:45:00'
+        assert await page.locator('.countdown-label').inner_text()=='Do termínu plných bodov'
+        assert await page.evaluate('document.documentElement.scrollWidth<=390')
+        await page.evaluate("card.setConfig({mode:'countdown',person:'all',orientation:'vertical',tasks:[]})")
+        assert await page.locator('[data-countdown]').count()==0
+        # Actual form changes keep the draft and show only fields for the selected schedule.
+        await page.evaluate("mount('admin')")
+        await page.get_by_role('button',name='Úlohy',exact=True).click()
+        await page.get_by_role('button',name='+ Nová úloha',exact=True).click()
+        await page.locator('input[name=name]').fill('Rozpísaná úloha')
+        await page.locator('select[name=frequency]').select_option('weekend')
+        assert await page.locator('input[name=name]').input_value()=='Rozpísaná úloha'
+        assert await page.locator('input[name=days]').count()==0
+        assert await page.locator('select[name=interval_start]').input_value()=='4'
+        await page.locator('select[name=frequency]').select_option('ongoing')
+        assert await page.locator('input[name=due]').count()==0
+        await page.evaluate("document.querySelector('#host').innerHTML='';window.editor=document.createElement('family-quests-card-editor');editor.setConfig({type:'custom:family-quests-card',mode:'countdown',tasks:[]});editor.hass=mockHass;document.querySelector('#host').appendChild(editor);editor.addEventListener('config-changed',ev=>window.editedConfig=ev.detail.config)")
+        await page.locator('input[name=task-filter]').first.wait_for()
+        await page.locator('input[name=task-filter]').first.check()
+        await page.locator('select[name=orientation]').select_option('horizontal')
+        edited=await page.evaluate('window.editedConfig')
+        assert len(edited['tasks'])==1 and edited['orientation']=='horizontal'
         is_admin=False
         await page.evaluate("mount('admin')")
         await page.get_by_text('Rodičovský panel je dostupný iba správcovi',exact=False).wait_for()

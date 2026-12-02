@@ -438,7 +438,10 @@ class Engine:
         old = self.s["people"].get(pid, {})
         avatar = text(args.get("avatar", ""), "Fotka", 250, empty=True)
         require(not avatar or (avatar.startswith("/local/") and not any(c in avatar for c in '<>"')), "Fotka: použi cestu /local/…")
-        self.s["people"][pid] = {"id": pid, "name": text(args["name"], "Meno", 50),
+        clock_mode = args.get("clock_mode", old.get("clock_mode", "auto"))
+        require(clock_mode in ("auto", "manual", "off"), "Neplatné zobrazenie hodín.")
+        clock_size = integer(args.get("clock_size", old.get("clock_size", 64)), "Veľkosť hodín", 24, 160)
+        self.s["people"][pid] = {"clock_mode": clock_mode, "clock_size": clock_size, "id": pid, "name": text(args["name"], "Meno", 50),
             "symbol": text(args.get("symbol", "⭐"), "Symbol", 16),
             "unit": text(args.get("unit", "Hviezdičky"), "Názov bodov", 40),
             "avatar": avatar, "active": flag(args.get("active", True), "Aktívny"),
@@ -667,13 +670,16 @@ class Engine:
         self.s["ha_notifications"] = flag(args.get("enabled"), "Upozornenia v HA")
 
     def approve_pending(self, args, now, actor):
+        decision = args.get("decision", "approve")
+        require(decision in ("approve", "full", "reject"), "Neplatné rozhodnutie.")
         if args["kind"] == "reward":
             req = self.s["requests"].get(args.get("request"))
             require(req is not None, "Žiadosť už neexistuje.")
-            if req["status"] == "approved":
+            require(decision != "full", "Plné body možno uznať iba pri úlohe.")
+            if req["status"] == ("approved" if decision == "approve" else "rejected"):
                 return
             require(req["status"] == "pending", "Odmena už nečaká na schválenie.")
-            self.decide_reward({"request": req["id"], "decision": "approve"}, now, actor)
+            self.decide_reward({"request": req["id"], "decision": decision}, now, actor)
         else:
             require(args["kind"] == "task", "Neplatný typ žiadosti.")
             occ, member = self.occurrence(args["occurrence"], args["person"])
@@ -681,7 +687,16 @@ class Engine:
             require(record.get("submitted") and record["submitted"] == args.get("submitted_at"),
                     "Toto splnenie sa zmenilo. Otvor rodičovskú kartu.")
             require(not member["exempt"], "Úloha je ospravedlnená.")
-            self.approve(args, now, actor)
+            if record["confirmed"]:
+                require(decision == "approve" or (decision == "full" and (record.get("full_points") or occ["task"]["frequency"] == "repeat")),
+                        "Žiadosť už bola vybavená. Otvor rodičovskú kartu.")
+                return
+            if decision == "reject":
+                self.undo(args, now, actor)
+            elif decision == "full" and occ["task"]["frequency"] != "repeat":
+                self.approve_full(args, now, actor)
+            else:
+                self.approve(args, now, actor)
 
     def set_group_order(self, args, now, actor):
         order = args.get("groups")

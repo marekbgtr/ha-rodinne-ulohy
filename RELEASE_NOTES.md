@@ -1,26 +1,30 @@
-## Nové v 0.6.3
+## Nové v 0.7.0
 
-- **Viacdňové úlohy** nahrádzajú pevný víkend. Vyberte **Od dňa / Do dňa**, napríklad
-  streda–piatok alebo sobota–utorok. Stačí jedno splnenie za interval, každý týždeň.
-  Termín plných bodov aj uzávierka platia v posledný deň intervalu.
-- Existujúce víkendové úlohy zostávajú piatok–nedeľa; história a body sa zachovajú.
-  Dni rozpracovaného intervalu nemožno zmeniť, aby nevzniklo duplicitné splnenie.
-- Formulár zobrazuje iba nastavenia pre zvolené opakovanie. Pri prepínaní zachová
-  rozpísané hodnoty; dátum, dni, časy a limity sa navzájom nepletú.
-- Tlačidlo **Uznať za plné body** sa nezobrazuje pri včas splnenej úlohe ani tam,
-  kde sú body po termíne rovnaké ako plné body.
-- Mobilná automatizácia používa vysokú prioritu a odstráni upozornenie pri vybavení
-  žiadosti aj na inom zariadení. Každé splnenie má vlastnú značku upozornenia.
+- Mobilná notifikácia úlohy: **Schváliť / Plné body / Vrátiť**. Pri odmene:
+  **Schváliť / Odmietnuť**. Klepnutie na správu otvára rodičovskú kartu.
+  Rozhodnutie sa vzťahuje na konkrétne čakajúce splnenie; stará správa nezmení novšie
+  splnenie ani žiadosť vybavenú na inom zariadení. Pri opakovanej úlohe plné body
+  schvália iba daný pokus. Schválenú odmenu možno vrátiť z rodičovskej karty.
+- Termín vedľa názvu menším netučným písmom. V druhom riadku pravidlá bodov
+  načas / neskôr / za nesplnenie; aktuálna možnosť je zvýraznená. Pri hotovej úlohe
+  sa riadi časom splnenia, nie časom zobrazenia. Spoločná delená úloha navyše ukazuje
+  skutočne získaný podiel. Ostatné stavové popisy zostávajú.
+- Rodič môže na detskej karte ospravedlniť nesplnenú úlohu aj ospravedlnenie zrušiť.
+- Rodič → Dnes: rozbalovacie skupiny podľa dní, osobitná skupina aktívnych viacdňových
+  úloh a prepínač **Vybraný účastník / Všetci**. Každý riadok má vlastné ovládanie.
+- Veľké hodiny v hlavičke: automatická veľkosť, ručných 24–160 px alebo vypnutie,
+  pre každého účastníka. Nastavenia → Hodiny alebo Účastníci → Upraviť.
+- Nový režim karty **Odpočítavanie** s grafickým výberom účastníka, úloh a rozloženia
+  na výšku/šírku. Odpočítava do termínu a potom do uzávierky; hotové, odoslané
+  na schválenie a ospravedlnené úlohy nezobrazuje. Opakovanie viackrát za deň a úlohy
+  bez termínu sa neodpočítavajú. Rozloženie nemení fyzické otočenie obrazovky.
 
-Aktualizácia: **HACS → 0.6.3 → reštart HA → obnovenie dashboardu**.
-Pre mobilné zmeny nahraďte pôvodnú automatizáciu súborom
-`examples/parent-notifications.yaml` a nastavte mobil na oboch miestach a cestu k rodičovi.
-Starú aj novú automatizáciu nespúšťajte súčasne. Samotné HACS automatizáciu nemení.
+Aktualizácia: HACS → 0.7.0 → reštart HA → obnovenie dashboardu.
+Dáta, body a história zostávajú. Pre nové mobilné tlačidlá nahraďte pôvodnú
+notifikačnú automatizáciu súborom `examples/parent-notifications.yaml` a vyplňte mobil
+na oboch miestach a rodičovskú cestu. Automatizácie nespúšťajte duplicitne.
+Pre odpočet pridajte ďalšiu kartu; príklad je `examples/countdown-card.yaml`.
 
-Vysoká priorita s `ttl: 0` pomáha pri uspávaní Androidu; pri nedostupnom telefóne
-sa správa neuchová na neskoršie doručenie. Žiadosti zostávajú v rodičovskej karte.
-Odstránenie upozornenia tiež závisí od doručenia telefónu. Už doručené staré správy
-z predchádzajúcej verzie odstráňte ručne.
-
-Overené: 146 Python testov, kontrola syntaxe JS, test logiky formulára a karty,
-parsovanie YAML a zostavenie ZIP. Živý HA, S21 a M2 neboli dostupné na testovanie.
+Overenie: 155 Python testov, test logiky karty, syntax JS a zostavenie ZIP.
+Vydávací postup navyše spúšťa Chromium s maketou HA a kontrolu notifikačného YAML.
+Živý Home Assistant, Huawei M2 a Samsung S21 nie sú súčasťou automatických testov.

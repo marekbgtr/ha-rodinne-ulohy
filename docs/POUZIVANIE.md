@@ -1,5 +1,87 @@
 # Podrobný návod
 
+## Od verzie 0.7.0: mobil, hodiny a odpočítavanie
+
+### Mobilné tlačidlá
+
+Po aktualizácii integrácie a reštarte HA nahraďte pôvodnú automatizáciu aktualizovaným
+[príkladom](../examples/parent-notifications.yaml). Nastavte svoju mobilnú akciu na
+oboch miestach a `parent_path`; pôvodnú a novú verziu nespúšťajte vedľa seba.
+
+| Správa | Tlačidlá |
+| --- | --- |
+| Úloha čaká na rodiča | Schváliť / Plné body / Vrátiť |
+| Žiadosť o odmenu | Schváliť / Odmietnuť |
+
+**Schváliť** rešpektuje pôvodný čas splnenia. **Plné body** schváli dané splnenie
+s plnými bodmi aj po termíne. Pri spoločnom delení stále platia pravidlá spoločnej
+úlohy. Pri opakovaných úlohách má každý pokus vždy plné body. **Vrátiť** zruší
+konkrétne čakajúce splnenie, dieťa ho môže zopakovať pred uzávierkou. Po uzávierke
+sa uplatní prípadný postih. **Odmietnuť** odmenu vráti rezervované body aj príspevky
+pri spoločnej odmene. Na zrušenie už schválenej odmeny použite rodičovskú kartu.
+
+Klepnutie na telo správy otvorí rodičovskú stránku. Odoslané notifikácie sa spätne
+neprepisujú: nové tlačidlá vyskúšajte novou žiadosťou. Čakanie na tlačidlá trvá 24 hodín,
+alebo do reštartu HA/znovunačítania automatizácií. Po vybavení na inom zariadení
+stará správa nedokáže zmeniť už vybavené rozhodnutie. Nastavenie vysokej priority
+aj odstraňovanie vybavených notifikácií zostávajú z 0.6.3.
+
+### Úlohy a rodičovský prehľad
+
+Termín je vedľa názvu, drobnejším sivým písmom. Nasledujúci riadok zobrazuje
+**Načas / neskôr / nesplnené** s bodmi; príslušná možnosť je tučná a farebná.
+Pri splnení zostáva zvýraznené hodnotenie podľa času splnenia. Pri ospravedlnení
+sa nezvýrazňuje žiadna možnosť. Tieto čísla sú pravidlá úlohy; pri spoločnom delení
+sa navyše zobrazuje skutočne získaný podiel.
+
+Rodič prihlásený administrátorským účtom HA má aj na detskej karte **Ospravedlniť**
+a **Zrušiť ospravedlnenie**. Splnenú úlohu najprv vráťte z rodičovskej karty.
+V rodičovskej záložke **Dnes** vyberte **Všetci**: úlohy detí sa zobrazia spolu,
+každý riadok obsahuje meno a vlastné ovládanie. Nie je to hromadné schválenie jedným
+kliknutím. Prepnutie mena v hornom zozname vráti individuálny prehľad.
+Dni sú rozbalovacie; dnešok a staršie čakajúce schválenia sú otvorené. Aktuálne
+viacdňové a beztermínové úlohy majú vlastnú skupinu. Historické dni zodpovedajú
+začiatku výskytu; dostupný rozsah údajov zostáva rovnaký ako pred aktualizáciou.
+
+### Hodiny v hlavičke
+
+**Rodič → Nastavenia → Hodiny v hlavičke → Nastaviť**, alebo **Účastníci → Upraviť**.
+Pre každého vyberte **Automatická veľkosť**, **Ručná veľkosť (24–160 px)** alebo
+**Vypnuté**. Predvolené sú automatické hodiny. Aj ručná veľkosť sa pri nedostatku
+miesta zmenší; na úzkom mobile sú hodiny vo vlastnom riadku. Čas používa časové
+pásmo HA a rozdiel voči serverovému času sa opravuje pri obnovení údajov.
+
+### Samostatná odpočítavacia karta
+
+1. V dashboarde pridajte kartu **Rodinné úlohy**.
+2. V grafickom editore zvoľte **Druh karty → Odpočítavanie**.
+3. Vyberte účastníka (alebo všetkých), rozloženie **Na výšku / Na šírku**.
+4. Nechajte všetky úlohy, alebo vypnite **Všetky úlohy s termínom** a zaškrtnite konkrétne.
+5. Uložte kartu. Názvy rovnakých úloh rozlišuje skupina a opakovanie; výber sa uloží podľa ID.
+
+[Hotový YAML príklad](../examples/countdown-card.yaml):
+
+```yaml
+type: custom:family-quests-card
+mode: countdown
+person: Maty
+orientation: vertical
+```
+
+`orientation: horizontal` zobrazuje odpočty vedľa seba (na úzkej karte sa zalomia).
+Neotáča obrazovku ani samotný text. `person: all` zobrazuje všetkých. Ak vynecháte
+`person`, možno účastníka prepínať. `tasks` je voliteľný zoznam ID alebo presných názvov:
+vynechaný znamená všetky, prázdny `[]` žiadne. Rovnaký názov v YAML vyberie všetky
+zhodné úlohy; na jednoznačný výber použite grafický editor.
+
+Odpočet je **HH:MM:SS**, najprv do termínu plných bodov, potom do uzávierky.
+Po uzávierke sa zobrazí „Čas vypršal“. Zmizne po skončení aktívneho obdobia.
+Splnené, odoslané na schválenie, ospravedlnené a úlohy získané iným účastníkom
+sa nezobrazujú. Úlohy bez termínu a plnenie viackrát denne sú vynechané.
+Hodiny aj odpočet sa lokálne obnovujú každú sekundu bez prekresľovania celej karty;
+zmeny stavu z HA sa načítavajú pri zmene verzie a približne každých 30 sekúnd.
+
+
 [Späť na úvod](../README.md) · [Inštalácia a aktualizácie](INSTALACIA.md)
 
 ### Spoločné odmeny
@@ -70,7 +152,7 @@ zobrazí stále čakajúce úlohy a odmeny. Nastavenie prežije reštart a nemen
 
 ### Schválenie priamo z mobilu
 
-Po aktualizácii na 0.6.3 a reštarte HA nahraďte doterajšiu automatizáciu
+Po aktualizácii na 0.7.0 a reštarte HA nahraďte doterajšiu automatizáciu
 [aktuálnym YAML](../examples/parent-notifications.yaml). Upravte tieto dve hodnoty:
 
 - `notify.mobile_app_tvoj_mobil`: notifikačná akcia rodičovského telefónu, na oboch miestach.
@@ -78,13 +160,13 @@ Po aktualizácii na 0.6.3 a reštarte HA nahraďte doterajšiu automatizáciu
   Skopírujte skutočnú cestu z adresy pri otvorení svojej rodičovskej záložky.
   Uvedená cesta je príklad, automaticky sa nevytvorí.
 
-Notifikácia má **Schváliť** a **Otvoriť rodičovskú kartu**. Aj kliknutie na správu otvorí
+Notifikácia úlohy má **Schváliť**, **Plné body** a **Vrátiť**. Kliknutie na správu otvorí
 rovnakú záložku (Android `clickAction`, iOS `url`). V aplikácii musíte byť prihlásení
 rodičovským účtom. Odkaz otvorí stránku dashboardu; nedokáže sám prepnúť vnútornú
 záložku vlastnej karty, preto odporúčame samostatnú stránku s `mode: admin`.
 
 Schválenie rozpozná konkrétnu žiadosť a nemení body podľa termínu: pri neskorom splnení
-zostanú neskoré body. Plné body uznajte v karte. Pri odmene sa rezervované body znova
+zostanú neskoré body. Plné body uznajte tlačidlom **Plné body** alebo v karte. Pri odmene sa rezervované body znova
 neodpočítajú. Staré oznámenie po zrušení/vrátení úlohy novú úlohu neschváli.
 
 Automatizácia čaká na odpoveď najviac 24 hodín a obsluhuje najviac 100 súbežných správ.

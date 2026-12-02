@@ -1,0 +1,12 @@
+# Pridaj samostatnú kartu Rodinné úlohy a zvoľ Odpočítavanie.
+# Účastníka, rozloženie a konkrétne úlohy možno vybrať aj graficky v editore karty.
+type: custom:family-quests-card
+mode: countdown
+person: Maty
+orientation: vertical
+# tasks vynechané = všetky vhodné úlohy; tasks: [] = žiadne.
+# Pre dva rovnaké názvy použi grafický výber (ukladá jednoznačné ID).
+# tasks:
+#   - Umytie zubov
+#   - Prezliecť do pyžama
+# person: all = všetci účastníci; orientation: horizontal = vedľa seba.
