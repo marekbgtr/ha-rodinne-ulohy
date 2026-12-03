@@ -127,6 +127,51 @@ async def main():
         await page.locator('select[name=orientation]').select_option('horizontal')
         edited=await page.evaluate('window.editedConfig')
         assert len(edited['tasks'])==1 and edited['orientation']=='horizontal'
+        # Polling regression: keep card/clock identity, expanded groups and scroll position.
+        for i in range(24):
+            e.save_task({'name':f'Úloha {i:02d}','points':2,'group':'Test posunu'},NOW,'setup')
+        for mode in ['child','admin','stats','countdown']:
+            await page.evaluate('(mode)=>mount(mode)',mode)
+            await page.wait_for_function('card._data && !card._loading')
+            await page.evaluate('''()=>{
+                window.savedCard=card.shadowRoot.querySelector('ha-card');
+                window.savedClock=card.shadowRoot.querySelector('[data-clock]');
+                window.savedSize=savedClock.style.fontSize;
+                window.savedDetail=card.shadowRoot.querySelector('details');
+                if(savedDetail)savedDetail.open=!savedDetail.open;
+                window.savedOpen=savedDetail?savedDetail.open:null;
+                window.scrollTo(0,400);
+                window.savedScroll=window.scrollY;
+            }''')
+            # Three polling cycles are triggered directly; no 90-second wall-clock sleep.
+            for _ in range(3):await page.evaluate('card.refresh()')
+            await page.evaluate('''()=>{
+                if(card.shadowRoot.querySelector('ha-card')!==savedCard)throw Error('card remounted');
+                if(card.shadowRoot.querySelector('[data-clock]')!==savedClock)throw Error('clock remounted');
+                if(savedClock.style.fontSize!==savedSize)throw Error('clock size reset');
+                if(savedDetail&&savedDetail.open!==savedOpen)throw Error('expanded state reset');
+                if(Math.abs(window.scrollY-savedScroll)>1)throw Error('document scroll reset');
+            }''')
+        # Also test an actual data change inside a nested dashboard scroll container.
+        await page.evaluate("mount('child')")
+        await page.wait_for_function('card._data && !card._loading')
+        await page.evaluate('''()=>{
+            var host=document.querySelector('#host');
+            host.style.height='500px';host.style.overflowY='auto';host.scrollTop=500;
+            window.nestedScroll=host.scrollTop;window.savedClock=card.shadowRoot.querySelector('[data-clock]');
+        }''')
+        e.adjust({'person':a,'delta':1,'reason':'Test obnovy'},NOW,'parent')
+        await page.evaluate('card.refresh()')
+        assert await page.evaluate("Math.abs(document.querySelector('#host').scrollTop-nestedScroll)<=1")
+        assert await page.evaluate("card.shadowRoot.querySelector('[data-clock]')===savedClock")
+        # A response arriving while typing must not recreate or overwrite the draft.
+        await page.evaluate("document.querySelector('#host').style.height='';document.querySelector('#host').style.overflowY='';mount('admin')")
+        await page.wait_for_function('card._data && !card._loading')
+        await page.get_by_role('button',name='Úlohy',exact=True).click()
+        await page.get_by_role('button',name='+ Nová úloha',exact=True).click()
+        await page.locator('input[name=name]').fill('Nestratiť rozpísaný názov')
+        await page.evaluate('card.refresh()')
+        assert await page.locator('input[name=name]').input_value()=='Nestratiť rozpísaný názov'
         is_admin=False
         await page.evaluate("mount('admin')")
         await page.get_by_text('Rodičovský panel je dostupný iba správcovi',exact=False).wait_for()

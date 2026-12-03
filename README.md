@@ -12,6 +12,11 @@ Bez závislosti od ChoreOps, ďalšieho servera alebo platenej služby.
 
 **[Inštalácia a aktualizácie](docs/INSTALACIA.md)** · **[Podrobný návod](docs/POUZIVANIE.md)** · **[Príklady kariet](examples)** · **[História verzií](CHANGELOG.md)**
 
+## Nové v 0.7.1
+
+Oprava preblikávania hodín a straty pozície posunu pri pravidelnom obnovovaní kariet.
+Notifikačná automatizácia zostáva rovnaká.
+
 ## Nové v 0.7.0
 
 Mobilné rozhodnutia vrátane plných bodov a vrátenia, prehľad všetkých účastníkov podľa dní,

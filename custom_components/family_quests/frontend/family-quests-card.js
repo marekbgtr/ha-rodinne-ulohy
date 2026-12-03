@@ -1,4 +1,4 @@
-/* Rodinné úlohy 0.7.0 — dependency-free Lovelace card. */
+/* Rodinné úlohy 0.7.1 — dependency-free Lovelace card. */
 (function () {
   "use strict";
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -83,7 +83,7 @@
       this._loading = true;
       try { this._data = await this._hass.callWS({type:"family_quests/get"}); this.syncTime(); }
       catch (e) { this._error = e.message || String(e); }
-      finally { this._loading = false; this.render(); }
+      finally { this._loading = false; if(!this._editor)this.render(true); else this.updateClocks(); }
     }
     async act(action, data) {
       if (this._busy) return;
@@ -98,7 +98,7 @@
         this._error = e.message || String(e);
         // Reload the server state on stale version or an uncertain network response.
         try { this._data = await this._hass.callWS({type:"family_quests/get"}); this.syncTime(); } catch (_) { /* keep error */ }
-      } finally { this._busy = false; this.render(); }
+      } finally { this._busy = false; this.render(true); }
     }
     syncTime() { this._timeOffset=Date.parse(this._data.now)-Date.now(); }
     now() { return Date.now()+(isFinite(this._timeOffset)?this._timeOffset:0); }
@@ -106,9 +106,9 @@
     updateClocks() {
       if(!this._data)return;
       this.shadowRoot.querySelectorAll('[data-clock]').forEach(el=>{
-        el.textContent=this.clockText();
+        var clockText=this.clockText();if(el.textContent!==clockText)el.textContent=clockText;
         var width=el.parentElement.clientWidth, size=Number(el.dataset.size)||160;
-        if(width)el.style.fontSize=Math.max(16,Math.min(size,width/3.2))+'px';
+        if(width){var sizeText=Math.max(16,Math.min(size,width/3.2))+'px';if(el.style.fontSize!==sizeText)el.style.fontSize=sizeText;}
       });
       this.shadowRoot.querySelectorAll('[data-countdown]').forEach(el=>{
         var due=Date.parse(el.dataset.due), cutoff=Date.parse(el.dataset.cutoff), now=this.now();
@@ -133,7 +133,7 @@
       rows.sort((a,b)=>a.o.due.localeCompare(b.o.due));
       return '<div class="countdown-board '+(this._config.orientation==='horizontal'?'horizontal':'vertical')+'">'+(rows.map(row=>{
         var o=row.o, who=this.person(row.pid);
-        return '<section class="countdown-tile"><h3>'+esc(o.task.icon)+' '+esc(o.task.name)+'</h3><div class="muted">'+esc(who?who.name:'')+' · '+esc(this.deadline(o))+'</div><div class="countdown-value" data-countdown '+attr('due',o.due)+' '+attr('cutoff',o.cutoff)+'></div><div class="countdown-label muted"></div></section>';
+        return '<section '+attr('view-key','countdown:'+o.id+':'+row.pid)+' class="countdown-tile"><h3>'+esc(o.task.icon)+' '+esc(o.task.name)+'</h3><div class="muted">'+esc(who?who.name:'')+' · '+esc(this.deadline(o))+'</div><div class="countdown-value" data-countdown '+attr('due',o.due)+' '+attr('cutoff',o.cutoff)+'></div><div class="countdown-label muted"></div></section>';
       }).join('')||'<div class="empty">Žiadne nesplnené úlohy s termínom vo vybranom zozname.</div>')+'</div>';
     }
     deadline(occ) {
@@ -203,7 +203,7 @@
         if(m.exempt)controls+=button('Zrušiť ospravedlnenie','unexempt',data,'quiet');
         else if(!m.submitted&&status!=='other')controls+=button('Ospravedlniť','exempt',data,'quiet');
       }
-      return '<div class="task ' + status + '"><span class="task-icon">' + esc(occ.task.icon) + '</span><div class="grow"><h3>' + esc(occ.task.name) + ' <span class="task-deadline">– '+esc(deadline)+'</span></h3><div class="muted">' + details + '</div>' + (admin && m.exempt ? '<small>' + esc(m.exempt_reason) + '</small>' : '') + '</div><div class="actions">' + controls + '</div></div>';
+      return '<div '+attr('view-key','task:'+occ.id+':'+pid)+' class="task ' + status + '"><span class="task-icon">' + esc(occ.task.icon) + '</span><div class="grow"><h3>' + esc(occ.task.name) + ' <span class="task-deadline">– '+esc(deadline)+'</span></h3><div class="muted">' + details + '</div>' + (admin && m.exempt ? '<small>' + esc(m.exempt_reason) + '</small>' : '') + '</div><div class="actions">' + controls + '</div></div>';
     }
     repeatRow(occ,pid,admin) {
       var p=this.person(pid), m=occ.members[pid]; if(!p)return '';
@@ -231,7 +231,7 @@
         var attrs=data+' '+attr('attempt',r.id);
         return '<div class="attempt"><span>'+esc(new Date(r.submitted).toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit',timeZone:this._data.timezone||'Europe/Bratislava'}))+' · '+(r.award?'Schválené':'Čaká na rodiča')+'</span><div class="actions">'+(!r.award&&!m.exempt?button('Schváliť','approve',attrs,'positive'):'')+button('Vrátiť','undo',attrs,'quiet')+'</div></div>';
       }).join('')+'</details>';
-      return '<div class="task '+(m.exempt?'exempt':ended&&goal&&done<goal?'missed':'')+'"><span class="task-icon">'+esc(occ.task.icon)+'</span><div class="grow"><h3>'+esc(occ.task.name)+'</h3><div class="muted">'+details+'</div>'+history+'</div><div class="actions">'+controls+'</div></div>';
+      return '<div '+attr('view-key','task:'+occ.id+':'+pid)+' class="task '+(m.exempt?'exempt':ended&&goal&&done<goal?'missed':'')+'"><span class="task-icon">'+esc(occ.task.icon)+'</span><div class="grow"><h3>'+esc(occ.task.name)+'</h3><div class="muted">'+details+'</div>'+history+'</div><div class="actions">'+controls+'</div></div>';
     }
     child(p) {
       if (!p) return '';
@@ -391,7 +391,7 @@
         Object.keys(o.members).filter(pid=>this._allToday||pid===p.id).forEach(pid=>{(groups[key]||(groups[key]=[])).push({o:o,pid:pid});});
       });
       var keys=Object.keys(groups).sort((a,b)=>a===this._data.today?-1:b===this._data.today?1:a==='multi'?-1:b==='multi'?1:b.localeCompare(a));
-      result+=keys.map(day=>'<details class="day-group" '+(day===this._data.today||day==='multi'||groups[day].some(row=>row.o.members[row.pid].submitted&&!row.o.members[row.pid].confirmed)?'open':'')+'><summary>'+(day==='multi'?'Viacdňové a bez termínu':day===this._data.today?'Dnes · '+esc(day):esc(day))+' ('+groups[day].length+')</summary>'+groups[day].sort((a,b)=>(a.o.due||'9999').localeCompare(b.o.due||'9999')||a.o.task.name.localeCompare(b.o.task.name,'sk')).map(row=>this.taskRow(row.o,row.pid,true)).join('')+'</details>').join('')||'<div class="empty">Žiadne úlohy. Pridaj ich v záložke Úlohy.</div>';
+      result+=keys.map(day=>'<details '+attr('view-key','day:'+day)+' class="day-group" '+(day===this._data.today||day==='multi'||groups[day].some(row=>row.o.members[row.pid].submitted&&!row.o.members[row.pid].confirmed)?'open':'')+'><summary>'+(day==='multi'?'Viacdňové a bez termínu':day===this._data.today?'Dnes · '+esc(day):esc(day))+' ('+groups[day].length+')</summary>'+groups[day].sort((a,b)=>(a.o.due||'9999').localeCompare(b.o.due||'9999')||a.o.task.name.localeCompare(b.o.task.name,'sk')).map(row=>this.taskRow(row.o,row.pid,true)).join('')+'</details>').join('')||'<div class="empty">Žiadne úlohy. Pridaj ich v záložke Úlohy.</div>';
       return result;
     }
     approvedRewards() {
@@ -523,7 +523,55 @@
       if(a==='return-reward') {if(window.confirm('Zrušiť potvrdenú odmenu a vrátiť zaplatené body? Pri spoločnej odmene dostane každý späť svoj podiel.'))this.act('return_reward',{request:d.id});return;}
       if(a==='decide') {this.act('decide_reward',{request:d.id,decision:d.decision});}
     }
-    render() {
+    // Keep the live card, clocks and scroll containers mounted during background refresh.
+    patchView(markup, preserveView) {
+      if(typeof document==='undefined') {this.shadowRoot.innerHTML=markup;return;}
+      var scroll=[];
+      if(preserveView) {
+        var parent=this;
+        while(parent) {
+          if(parent.nodeType===1)scroll.push([parent,parent.scrollTop,parent.scrollLeft]);
+          parent=parent.parentNode||parent.host;
+        }
+        var root=document.scrollingElement;
+        if(root&&!scroll.some(x=>x[0]===root))scroll.push([root,root.scrollTop,root.scrollLeft]);
+      }
+      var draft=document.createElement('template');draft.innerHTML=markup;
+      var key=node=>node.nodeType===1?node.getAttribute('data-view-key'):null;
+      var patch=(live,fresh)=>{
+        if(live.nodeType!==fresh.nodeType||live.nodeName!==fresh.nodeName) {live.parentNode.replaceChild(fresh.cloneNode(true),live);return;}
+        if(live.nodeType!==1) {if(live.nodeValue!==fresh.nodeValue)live.nodeValue=fresh.nodeValue;return;}
+        var clock=live.hasAttribute('data-clock')&&fresh.hasAttribute('data-clock');
+        var countdown=live.hasAttribute('data-countdown')&&fresh.hasAttribute('data-countdown');
+        var keep=name=>(preserveView&&live.nodeName==='DETAILS'&&name==='open')||(clock&&name==='style')||(countdown&&name==='class');
+        Array.from(live.attributes).forEach(a=>{if(!fresh.hasAttribute(a.name)&&!keep(a.name))live.removeAttribute(a.name);});
+        Array.from(fresh.attributes).forEach(a=>{if(!keep(a.name)&&live.getAttribute(a.name)!==a.value)live.setAttribute(a.name,a.value);});
+        // Their text/size is updated in place by updateClocks, never reset to placeholders.
+        if(!clock&&!countdown)children(live,fresh);
+        if(!preserveView&&['INPUT','SELECT','TEXTAREA'].indexOf(live.nodeName)>=0) {
+          if(live.value!==fresh.value)live.value=fresh.value;
+          if(live.nodeName==='INPUT')live.checked=fresh.checked;
+        }
+      };
+      var children=(live,fresh)=>{
+        Array.from(fresh.childNodes).forEach((wanted,index)=>{
+          var current=live.childNodes[index], wantedKey=key(wanted);
+          if(wantedKey&&key(current||{})!==wantedKey) {
+            var matching=Array.from(live.childNodes).find(n=>key(n)===wantedKey);
+            if(matching){live.insertBefore(matching,current||null);current=matching;}
+            else {live.insertBefore(wanted.cloneNode(true),current||null);return;}
+          } else if(!wantedKey&&current&&key(current)) {
+            live.insertBefore(wanted.cloneNode(true),current);return;
+          }
+          if(current)patch(current,wanted);else live.appendChild(wanted.cloneNode(true));
+        });
+        while(live.childNodes.length>fresh.childNodes.length)live.removeChild(live.lastChild);
+      };
+      children(this.shadowRoot,draft.content);
+      this.updateClocks();
+      scroll.forEach(x=>{if(x[0].scrollTop!==x[1])x[0].scrollTop=x[1];if(x[0].scrollLeft!==x[2])x[0].scrollLeft=x[2];});
+    }
+    render(preserveView) {
       if(!this._config)return;
       var admin=this._config.mode==='admin', data=this._data;
       var html='<div class="shell"><div class="topline"><span>RODINNÉ ÚLOHY'+(admin?' · RODIČ':'')+'</span>'+button('↻','refresh','aria-label="Obnoviť"','quiet')+'</div>';
@@ -539,8 +587,8 @@
         html+=overview?'<div class="hero"><div class="grow"><h2>Všetci účastníci</h2><div class="muted">Spoločný rodinný prehľad</div></div><div class="header-clock grow"><span data-clock data-size="100">'+esc(this.clockText())+'</span></div></div>':this.header(p,admin);
         html+=this._editor?this.editor():(admin?this.admin(p):this._config.mode==='stats'?this.statistics(p):this._config.mode==='countdown'?this.countdown(p):this.child(p));
       }
-      html+='<footer>Rodinné úlohy · 0.7.0</footer></div>';
-      this.shadowRoot.innerHTML='<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>';
+      html+='<footer>Rodinné úlohy · 0.7.1</footer></div>';
+      this.patchView('<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>',!!preserveView);
       this.updateClocks();
       if(this._busy)this.shadowRoot.querySelectorAll('button').forEach(b=>{b.disabled=true;});
     }
