@@ -280,7 +280,7 @@ class Engine:
 
     def cancel_linked(self, oid, people, now, actor):
         for req in self.s["requests"].values():
-            if req.get("occurrence") == oid and req["person"] in people and req["status"] in ("pending", "approved"):
+            if oid in req.get("occurrences", [req.get("occurrence")]) and req["person"] in people and req["status"] in ("pending", "approved"):
                 req["status"] = "cancelled"
                 req["note"] = "Zrušené po vrátení súvisiacej úlohy; už odovzdanú odmenu rieši rodič."
                 if req.get("debit"):
@@ -519,8 +519,12 @@ class Engine:
         require(not args.get("id") or rid in self.s["rewards"], "Odmena neexistuje.")
         kind = args.get("kind", "points")
         require(kind in ("points", "task", "task_points"), "Neplatný druh odmeny.")
-        task = args.get("task", "")
-        require(kind == "points" or task in self.s["tasks"], "Vyber súvisiacu úlohu.")
+        tasks = args.get("tasks", [args["task"]] if args.get("task") else [])
+        require(isinstance(tasks, list) and all(isinstance(t, str) and t in self.s["tasks"] for t in tasks), "Vyber platné súvisiace úlohy.")
+        tasks = list(dict.fromkeys(tasks)) if kind != "points" else []
+        require(kind == "points" or tasks, "Vyber aspoň jednu súvisiacu úlohu.")
+        task_logic = args.get("task_logic", "all")
+        require(task_logic in ("all", "any"), "Neplatná logika úloh.")
         shared = flag(args.get("shared", False), "Spoločné zbieranie")
         cost = integer(args.get("cost", 10), "Cena") if kind != "task" else 0
         require(not shared or (kind == "points" and cost > 0), "Spoločné zbieranie vyžaduje bodovú odmenu s kladnou cenou.")
@@ -530,17 +534,31 @@ class Engine:
         self.s["rewards"][rid] = {"id": rid, "name": text(args["name"], "Názov"),
             "icon": text(args.get("icon", "🎁"), "Ikona", 16), "kind": kind,
             "cost": cost, "shared": shared,
-            "task": task if kind != "points" else "", "on_time": flag(args.get("on_time", False), "Načas"),
+            "task": tasks[0] if tasks else "", "tasks": tasks, "task_logic": task_logic, "on_time": flag(args.get("on_time", False), "Načas"),
             "active": flag(args.get("active", True), "Aktívna")}
 
+    def reward_state(self, reward, pid, now):
+        tids = reward.get("tasks", [reward["task"]] if reward.get("task") else [])
+        checks, evidence, scope = [], [], []
+        for tid in tids:
+            candidates = [o for o in self.s["occurrences"].values() if o["task"]["id"] == tid and self.current(o, now) and pid in o["members"]]
+            scope.extend(o["id"] for o in candidates)
+            valid = [o for o in candidates if o["members"][pid]["award"] and not o["members"][pid]["exempt"] and
+                     (not reward.get("on_time") or self.on_time(o, o["members"][pid]))]
+            checks.append({"id": tid, "name": self.s["tasks"].get(tid, {}).get("name", "Odstránená úloha"), "ready": bool(valid)})
+            if valid: evidence.append(valid[-1]["id"])
+        ready = bool(tids) and (bool(evidence) if reward.get("task_logic", "all") == "any" else len(evidence) == len(tids))
+        claim_key = "|".join(sorted(scope))
+        used = any(q["person"] == pid and q["reward"]["id"] == reward["id"] and q["status"] in ("pending", "approved") and
+                   ((q.get("claim_key") and q["claim_key"] == claim_key) or
+                    bool(set(q.get("occurrences", [q.get("occurrence")])) & set(evidence)))
+                   for q in self.s["requests"].values())
+        return {"ready": ready, "used": used, "tasks": checks, "claim_key": claim_key,
+                "occurrences": evidence[:1] if reward.get("task_logic", "all") == "any" else evidence}
+
     def reward_link(self, reward, pid, now):
-        for occ in reversed(list(self.s["occurrences"].values())):
-            if occ["task"]["id"] != reward["task"] or not self.current(occ, now):
-                continue
-            member = occ["members"].get(pid)
-            if member and member["award"] and (not reward["on_time"] or self.on_time(occ, member)):
-                return occ["id"]
-        return None
+        state = self.reward_state(reward, pid, now)
+        return state["occurrences"][0] if state["ready"] else None
 
     def request_reward(self, args, now, actor):
         pid, rid = args["person"], args["reward"]
@@ -549,16 +567,18 @@ class Engine:
         require(reward and reward["active"], "Odmena nie je dostupná.")
         require(not reward.get("shared"), "Na spoločnú odmenu použi Prispieť.")
         require(not any(r["person"] == pid and r["reward"]["id"] == rid and r["status"] == "pending" for r in self.s["requests"].values()), "Žiadosť už čaká na rodiča.")
-        oid = None
+        oid, evidence, claim_key = None, [], ""
         if reward["kind"] in ("task", "task_points"):
-            oid = self.reward_link(reward, pid, now)
-            require(oid is not None, "Najprv splň súvisiacu úlohu podľa pravidiel odmeny.")
-            require(not any(r.get("occurrence") == oid and r["person"] == pid and r["reward"]["id"] == rid and r["status"] in ("pending", "approved") for r in self.s["requests"].values()), "Táto odmena už bola vyžiadaná.")
+            state = self.reward_state(reward, pid, now)
+            require(state["ready"], "Najprv splň súvisiace úlohy podľa pravidiel odmeny.")
+            require(not state["used"], "Táto odmena už bola vyžiadaná pre tieto splnenia.")
+            evidence, claim_key = state["occurrences"], state["claim_key"]
+            oid = evidence[0]
         require(self.balance(pid) >= reward["cost"] or reward["kind"] == "task", "Zatiaľ nemáš dosť bodov.")
         req_id = uid()
         debit = self.log({pid: -reward["cost"]}, "Rezervácia odmeny: " + reward["name"], now, "reward", req_id, actor=actor)
         self.s["requests"][req_id] = {"id": req_id, "person": pid, "reward": deepcopy(reward),
-            "at": now.isoformat(), "status": "pending", "debit": debit, "occurrence": oid, "note": ""}
+            "at": now.isoformat(), "status": "pending", "debit": debit, "occurrence": oid, "occurrences": evidence, "claim_key": claim_key, "note": ""}
 
     def shared_request(self, rid):
         return next((r for r in self.s["requests"].values()
@@ -858,6 +878,7 @@ class Engine:
             occ["current"] = self.current(occ, now)
         return {"version": self.s["version"], "admin": admin,
                 "ha_notifications": self.s.get("ha_notifications", True),
+                "reward_checks": {p: {r["id"]: self.reward_state(r, p, now) for r in self.s["rewards"].values() if r["kind"] != "points"} for p in self.s["people"]},
                 "reward_links": {p: {r["id"]: self.reward_link(r, p, now) for r in self.s["rewards"].values() if r["kind"] != "points"} for p in self.s["people"]}, "today": today.isoformat(),
                 "now": now.isoformat(), "timezone": str(self.zone), "people": people,
                 "tasks": deepcopy(list(self.s["tasks"].values())) if admin else [],

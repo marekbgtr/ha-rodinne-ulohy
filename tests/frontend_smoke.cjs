@@ -149,7 +149,8 @@ const data={version:1,admin:true,today,now:new Date().toISOString(),people:[{id:
  card.setConfig({mode:'countdown',person:'all',orientation:'horizontal',tasks:['clocktask']});
  assert.equal((card.shadowRoot.innerHTML.match(/data-countdown/g)||[]).length,2);
  clockTask.members.a.submitted=new Date().toISOString();card.render();assert.equal((card.shadowRoot.innerHTML.match(/data-countdown/g)||[]).length,1);
- clockTask.members.b.exempt=true;card.render();assert(card.shadowRoot.innerHTML.includes('Žiadne nesplnené'));
+ clockTask.members.b.exempt=true;card.render();assert(card.shadowRoot.innerHTML.includes('Čaká na rodiča'));assert(card.shadowRoot.innerHTML.includes('data-action="approve"'));
+ card._data.admin=false;card.render();assert(card.shadowRoot.innerHTML.includes('Žiadne nesplnené'));card._data.admin=true;
  clockTask.members.b.exempt=false;card.setConfig({mode:'countdown',person:'Momo',tasks:[]});assert(!card.shadowRoot.innerHTML.includes('data-countdown'));
  // Tick only updates text nodes, keeping the surrounding DOM and forms intact.
  const label={textContent:''}, count={dataset:{due:new Date(Date.now()+65000).toISOString(),cutoff:new Date(Date.now()+120000).toISOString()},parentElement:{querySelector(){return label;}},className:'',textContent:''};

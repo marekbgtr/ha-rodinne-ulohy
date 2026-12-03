@@ -127,6 +127,58 @@ async def main():
         await page.locator('select[name=orientation]').select_option('horizontal')
         edited=await page.evaluate('window.editedConfig')
         assert len(edited['tasks'])==1 and edited['orientation']=='horizontal'
+        # Countdown controls use the real engine; parent-only controls are not shown to children.
+        e.save_task({'name':'Odpočet schválenie','points':3,'approval':True,'due':'17:00','cutoff':'22:00','late_points':1},NOW,'setup')
+        countdown_task=list(e.s['tasks'])[-1]
+        e.save_task({'name':'Odpočet ospravedlnenie','points':2},NOW,'setup')
+        excuse_task=list(e.s['tasks'])[-1]
+        is_admin=False
+        await page.evaluate("mount('countdown')")
+        await page.wait_for_function('card._data && !card._loading')
+        await page.evaluate("card.setConfig({mode:'countdown',person:'Maty',tasks:['Odpočet schválenie']})")
+        assert await page.get_by_role('button',name='Uznať za plné body',exact=True).count()==0
+        assert await page.get_by_role('button',name='Ospravedlniť',exact=True).count()==0
+        await page.get_by_role('button',name='Splniť: Odpočet schválenie',exact=True).click()
+        await page.wait_for_function("!card._busy && card.shadowRoot.textContent.includes('Žiadne nesplnené')")
+        is_admin=True
+        await page.evaluate('card.refresh()')
+        assert await page.get_by_text('Čaká na rodiča',exact=True).count()==1
+        assert await page.get_by_role('button',name='Schváliť',exact=True).count()==1
+        previous_balance=e.balance(a)
+        await page.get_by_role('button',name='Uznať za plné body',exact=True).click()
+        await page.wait_for_function('!card._busy')
+        assert e.balance(a)==previous_balance+3
+        await page.evaluate("card.setConfig({mode:'countdown',person:'Maty',tasks:['Odpočet ospravedlnenie']})")
+        await page.get_by_role('button',name='Ospravedlniť',exact=True).click()
+        await page.get_by_role('button',name='Uložiť',exact=True).click()
+        await page.wait_for_function('!card._busy && !card._editor')
+        assert any(o['task']['id']==excuse_task and o['members'][a]['exempt'] for o in e.s['occurrences'].values())
+        # Multi-task reward editor saves AND/OR and shows requirement names to the child.
+        await page.evaluate("mount('admin')")
+        await page.wait_for_function('card._data && !card._loading')
+        await page.get_by_role('button',name='Odmeny',exact=True).click()
+        await page.get_by_role('button',name='+ Nová odmena',exact=True).click()
+        await page.locator('input[name=name]').fill('Odmena AND')
+        await page.locator('select[name=kind]').select_option('task')
+        await page.locator('input[name=reward_tasks]').nth(0).check()
+        await page.locator('input[name=reward_tasks]').nth(1).check()
+        await page.locator('select[name=task_logic]').select_option('all')
+        await page.get_by_role('button',name='Uložiť',exact=True).click()
+        await page.wait_for_function('!card._busy && !card._editor')
+        saved=list(e.s['rewards'].values())[-1]
+        assert len(saved['tasks'])==2 and saved['task_logic']=='all'
+        await page.locator('button[data-action="edit-reward"][data-id="'+saved['id']+'"]').click()
+        assert await page.locator('input[name=reward_tasks]:checked').count()==2
+        await page.locator('select[name=task_logic]').select_option('any')
+        await page.get_by_role('button',name='Uložiť',exact=True).click()
+        await page.wait_for_function('!card._busy && !card._editor')
+        assert e.s['rewards'][saved['id']]['task_logic']=='any'
+        is_admin=False
+        await page.evaluate("mount('child')")
+        await page.wait_for_function('card._data && !card._loading')
+        await page.get_by_role('button',name='Odmeny',exact=True).click()
+        assert await page.get_by_text('stačí jedna:',exact=False).count()==1
+        is_admin=True
         # Polling regression: keep card/clock identity, expanded groups and scroll position.
         for i in range(24):
             e.save_task({'name':f'Úloha {i:02d}','points':2,'group':'Test posunu'},NOW,'setup')

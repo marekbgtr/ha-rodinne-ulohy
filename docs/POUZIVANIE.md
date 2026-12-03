@@ -1,5 +1,53 @@
 # Podrobný návod
 
+## Od verzie 0.8.0: ovládanie odpočtu a viac podmienok odmeny
+
+### Splnenie priamo z odpočtu
+
+Existujúca karta odpočítavania automaticky dostane tlačidlo **Splniť** so symbolom
+bodov účastníka. Po uzávierke už dieťa plnenie odoslať nemôže.
+Ak si prihlásený administrátorským rodičovským účtom HA, navyše sú dostupné:
+
+- **Ospravedlniť** pri nesplnenej úlohe.
+- **Uznať za plné body** po termíne, keď má zmysel rodičovské uznanie.
+- **Schváliť / Vrátiť** pri odoslanom splnení. Pri vrátení po uzávierke sa môže
+  znovu uplatniť postih. Splnenie získa plné body cez samostatné tlačidlo.
+
+Čakajúce splnenia sú v rodičovskom odpočte viditeľné počas aktívneho obdobia úlohy;
+namiesto odpočtu majú text Čaká na rodiča. Staršie čakajúce úlohy zostávajú v rodičovskej
+sekcii Dnes. Schválené a ospravedlnené úlohy zmiznú z odpočtu. Ospravedlnenie možno
+zrušiť na detskej alebo rodičovskej karte úloh.
+
+### Odmena za viac úloh
+
+**Rodič → Odmeny → Upraviť / Nová odmena**:
+
+1. Vyber druh za úlohu alebo Body + splnená úloha.
+2. V časti **Súvisiace úlohy** zaškrtni jednu alebo viac úloh. Rovnaké názvy
+   rozlišuje harmonogram.
+3. Podmienka **Všetky vybrané úlohy (AND)** alebo **Stačí jedna vybraná úloha (OR)**.
+4. Voliteľne zapni splnenie načas. Pri bodovej odmene nastav aj cenu.
+
+Príklady: **Pyžamo AND Zuby → Rozprávka**; **Uprataná izba OR Pomoc v kuchyni → Odmena**.
+Počíta sa schválené splnenie toho istého účastníka v aktuálnom výskyte úlohy.
+Ospravedlnenie, samotné odoslanie na schválenie ani staré denné splnenie podmienku nenahrádza.
+Pri AND musia byť súčasne dostupné a splnené všetky podmienky: nekombinuj navzájom
+sa vylučujúce denné a víkendové varianty, ak chceš, aby stačila aktuálna alternatíva; použi OR.
+Pri zapnutom Načas sa kontroluje skutočný čas splnenia každej požadovanej úlohy.
+
+Žiadosť si uloží konkrétne splnenia: pri AND všetky, pri OR jednu vyhovujúcu úlohu.
+Pri vrátení niektorého z týchto splnení sa žiadosť zruší a rezervované body sa vrátia,
+aj keď už bola odmena schválená; odovzdanú fyzickú odmenu rieši rodič.
+Pri OR sa automaticky neprepojí existujúca žiadosť na inú úlohu. Dieťa môže po zrušení
+požiadať znovu, ak spĺňa podmienky.
+
+Za rovnaké splnenia sa tá istá odmena nevyžiada opakovane. Ani splnenie druhej OR
+alternatívy v rovnakom aktívnom intervale nepridá ďalší nárok. Pri kombinácii AND
+s týždennou/dlhodobou úlohou sa už použitý výskyt nemôže znovu použiť každý deň.
+Odmeny iba za body podmienky úloh nepoužívajú. Spoločné skladanie bodov zostáva
+bodovou odmenou bez podmienok úloh. Doterajšie odmeny s jednou úlohou sa zachovajú.
+
+
 ## Od verzie 0.7.0: mobil, hodiny a odpočítavanie
 
 ### Mobilné tlačidlá

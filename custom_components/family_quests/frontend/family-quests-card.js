@@ -1,4 +1,4 @@
-/* Rodinné úlohy 0.7.1 — dependency-free Lovelace card. */
+/* Rodinné úlohy 0.8.0 — dependency-free Lovelace card. */
 (function () {
   "use strict";
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -126,14 +126,24 @@
         if(!o.current||!o.due||!o.cutoff||o.task.frequency==='repeat'||(selected&&selected.indexOf(o.task.id)<0&&selected.indexOf(o.task.name)<0))return;
         Object.keys(o.members).forEach(pid=>{
           var m=o.members[pid];
-          if((!all&&(!p||pid!==p.id))||m.exempt||m.submitted||m.award||(o.winner&&o.winner!==pid))return;
+          if((!all&&(!p||pid!==p.id))||m.exempt||(m.submitted&&(!this._data.admin||m.confirmed))||m.award||(o.winner&&o.winner!==pid))return;
           rows.push({o:o,pid:pid});
         });
       });
       rows.sort((a,b)=>a.o.due.localeCompare(b.o.due));
       return '<div class="countdown-board '+(this._config.orientation==='horizontal'?'horizontal':'vertical')+'">'+(rows.map(row=>{
-        var o=row.o, who=this.person(row.pid);
-        return '<section '+attr('view-key','countdown:'+o.id+':'+row.pid)+' class="countdown-tile"><h3>'+esc(o.task.icon)+' '+esc(o.task.name)+'</h3><div class="muted">'+esc(who?who.name:'')+' · '+esc(this.deadline(o))+'</div><div class="countdown-value" data-countdown '+attr('due',o.due)+' '+attr('cutoff',o.cutoff)+'></div><div class="countdown-label muted"></div></section>';
+        var o=row.o, who=this.person(row.pid), m=o.members[row.pid], status=this.status(o,row.pid);
+        var attrs=attr('oid',o.id)+' '+attr('pid',row.pid), controls='';
+        if(status==='open')controls+=button(tokenIcon(who.symbol,false),'complete',attrs+' aria-label="'+esc('Splniť: '+o.task.name)+'"','star');
+        if(this._data.admin) {
+          if(status==='approval')controls+=button('Schváliť','approve',attrs,'positive');
+          var late=this.now()>Date.parse(o.due), needsFull=!m.full_points&&(m.submitted?Date.parse(m.submitted)>Date.parse(o.due)&&o.task.late_points<o.task.points:late||status==='missed');
+          if(needsFull)controls+=button('Uznať za plné body','approve_full',attrs,'positive');
+          if(!m.submitted)controls+=button('Ospravedlniť','exempt',attrs,'quiet');
+          else controls+=button('Vrátiť','undo',attrs,'quiet');
+        }
+        var timer=m.submitted?'<div class="countdown-value pending">Čaká na rodiča</div>':'<div class="countdown-value" data-countdown '+attr('due',o.due)+' '+attr('cutoff',o.cutoff)+'></div><div class="countdown-label muted"></div>';
+        return '<section '+attr('view-key','countdown:'+o.id+':'+row.pid)+' class="countdown-tile"><h3>'+esc(o.task.icon)+' '+esc(o.task.name)+'</h3><div class="muted">'+esc(who?who.name:'')+' · '+esc(this.deadline(o))+'</div>'+timer+'<div class="actions countdown-actions">'+controls+'</div></section>';
       }).join('')||'<div class="empty">Žiadne nesplnené úlohy s termínom vo vybranom zozname.</div>')+'</div>';
     }
     deadline(occ) {
@@ -293,13 +303,15 @@
         var linked = this._data.reward_links && this._data.reward_links[p.id] ? this._data.reward_links[p.id][r.id] : r.task + ':' + this._data.today;
         var occ = needsTask && this._data.occurrences.find(o => o.id === linked);
         var member = occ && occ.members[p.id];
-        var taskReady = !needsTask || (member && member.award && (!r.on_time || !occ.due || Date.parse(member.submitted) <= Date.parse(occ.due)));
+        var rule=this._data.reward_checks&&this._data.reward_checks[p.id]&&this._data.reward_checks[p.id][r.id];
+        var taskReady = !needsTask || (rule ? rule.ready : (member && member.award && (!r.on_time || !occ.due || Date.parse(member.submitted) <= Date.parse(occ.due))));
         var pointsReady = !needsPoints || p.balance >= r.cost;
         var unlocked = taskReady && pointsReady;
-        var used = needsTask && requests.some(q => q.occurrence === linked && ['pending','approved'].indexOf(q.status) >= 0);
+        var used = needsTask && (rule ? rule.used : requests.some(q => q.occurrence === linked && ['pending','approved'].indexOf(q.status) >= 0));
         var description = (needsPoints ? r.cost + ' ' + p.symbol : '') + (needsTask ? (needsPoints ? ' + ' : '') + 'Splnená úloha' + (r.on_time ? ' načas' : '') : '');
         var task = this._data.tasks.find(t => t.id === r.task) || (occ && occ.task);
-        if (task && needsTask) description += ': ' + task.name;
+        if(needsTask&&rule)description+=(r.task_logic==='any'?' – stačí jedna: ':' – všetky: ')+rule.tasks.map(t=>(t.ready?'✓ ':'○ ')+t.name).join(' · ');
+        else if (task && needsTask) description += ': ' + task.name;
         var controls = admin ? button('Upraviť', 'edit-reward', attr('id',r.id)) : button(pending ? 'Čaká na rodiča' : used ? 'Vyžiadané' : unlocked ? 'Chcem odmenu' : !taskReady ? 'Najprv splň úlohu' : 'Chýbajú body', 'reward', attr('id',r.id) + ' ' + attr('pid',p.id) + (!unlocked || pending || used ? ' disabled' : ''), unlocked && !pending && !used ? 'positive' : '');
         if (!admin && needsPoints) controls += button(p.goal === r.id ? '🎯 Môj cieľ' : 'Dať ako cieľ', 'goal', attr('id',r.id) + ' ' + attr('pid',p.id), 'quiet');
         result += '<div class="task reward"><span class="task-icon">' + esc(r.icon) + '</span><div class="grow"><h3>' + esc(r.name) + (!r.active ? ' · neaktívna' : '') + '</h3><div class="muted">' + esc(description) + '</div></div><div class="actions">' + controls + '</div></div>';
@@ -432,7 +444,7 @@
       } else if(type==='reward') {
         title=v.id?'Upraviť odmenu':'Nová odmena';
         var tasks={"":"Vyber úlohu"}; this._data.tasks.forEach(t=>{tasks[t.id]=t.name;});
-        body=field('Názov','name',v.name||'','text','required maxlength="100"') + field('Ikona (emoji)','icon',v.icon||'🎁','text','required maxlength="16"') + select('Druh','kind',v.kind||'points',{points:'Za body',task:'Za konkrétnu úlohu (bez míňania bodov)',task_points:'Body + splnená úloha'}) + field('Cena v bodoch','cost',v.cost==null?10:v.cost,'number','min="0" required') + check('Spoločná odmena – účastníci sa skladajú bodmi','shared',!!v.shared) + '<p class="hint">Spoločná odmena: druh Za body, kladná cena. Každý môže prispieť ľubovoľnou sumou zo svojich bodov. 1 hviezdička = 1 srdiečko = 1 bod. Po nazbieraní ceny rozhodne rodič.</p>' + select('Súvisiaca úloha','task',v.task||'',tasks) + check('Súvisiaca úloha musí byť splnená načas','on_time',!!v.on_time) + check('Odmena je aktívna','active',v.active!==false);
+        body=field('Názov','name',v.name||'','text','required maxlength="100"') + field('Ikona (emoji)','icon',v.icon||'🎁','text','required maxlength="16"') + select('Druh','kind',v.kind||'points',{points:'Za body',task:'Za konkrétnu úlohu (bez míňania bodov)',task_points:'Body + splnená úloha'}) + field('Cena v bodoch','cost',v.cost==null?10:v.cost,'number','min="0" required') + check('Spoločná odmena – účastníci sa skladajú bodmi','shared',!!v.shared) + '<p class="hint">Spoločná odmena: druh Za body, kladná cena. Každý môže prispieť ľubovoľnou sumou zo svojich bodov. 1 hviezdička = 1 srdiečko = 1 bod. Po nazbieraní ceny rozhodne rodič.</p>' + '<h4>Súvisiace úlohy</h4><p class="hint">Pre odmeny za úlohy alebo body + úlohy. Pri odmene iba za body sa výber nepoužíva.</p><div class="checks reward-task-checks">'+this._data.tasks.map(t=>check(t.name+' · '+this.taskSchedule(t),'reward_tasks',(v.tasks||(v.task?[v.task]:[])).indexOf(t.id)>=0,t.id)).join('')+'</div>'+select('Podmienka splnenia','task_logic',v.task_logic||'all',{all:'Všetky vybrané úlohy (AND)',any:'Stačí jedna vybraná úloha (OR)'}) + check('Súvisiaca úloha musí byť splnená načas','on_time',!!v.on_time) + check('Odmena je aktívna','active',v.active!==false);
       } else if(type==='contribution') {
         title='Prispieť na spoločnú odmenu';
         body='<p>'+esc(v.name)+' · zostáva '+v.remaining+' bodov</p>'+field('Môj príspevok','amount',Math.min(v.remaining,v.balance),'number','required min="1" max="'+Math.min(v.remaining,v.balance)+'"')+'<p class="hint">Body sa rezervujú hneď. Kým zbieranie nie je dokončené, môžeš svoj príspevok vrátiť. Potom ho môže vrátiť rodič zrušením žiadosti.</p>';
@@ -470,7 +482,7 @@
         if(['daily','once','weekend'].indexOf(data.frequency)<0)data.late_points=0;
         if(data.frequency==='ongoing')data.penalty=0;
       }
-      if(ed.type==='reward') { action='save_reward'; ['name','icon','kind','task'].forEach(n=>data[n]=get(n)); data.cost=num('cost'); data.on_time=yes('on_time'); data.active=yes('active'); data.shared=yes('shared'); }
+      if(ed.type==='reward') { action='save_reward'; ['name','icon','kind','task'].forEach(n=>data[n]=get(n)); data.tasks=fd.getAll('reward_tasks'); if(!data.tasks.length&&get('task'))data.tasks=[get('task')]; data.task=data.tasks[0]||''; data.task_logic=get('task_logic')||'all'; data.cost=num('cost'); data.on_time=yes('on_time'); data.active=yes('active'); data.shared=yes('shared'); }
       if(ed.type==='contribution') {action='contribute_reward';data={person:ed.value.pid,reward:ed.value.rid,amount:num('amount')};}
       if(ed.type==='adjust') { action='adjust'; data={person:ed.value.id,delta:num('delta'),reason:get('reason')}; }
       if(ed.type==='exempt') { action='exempt'; data={person:ed.value.pid,occurrence:ed.value.oid,reason:get('reason')}; }
@@ -587,7 +599,7 @@
         html+=overview?'<div class="hero"><div class="grow"><h2>Všetci účastníci</h2><div class="muted">Spoločný rodinný prehľad</div></div><div class="header-clock grow"><span data-clock data-size="100">'+esc(this.clockText())+'</span></div></div>':this.header(p,admin);
         html+=this._editor?this.editor():(admin?this.admin(p):this._config.mode==='stats'?this.statistics(p):this._config.mode==='countdown'?this.countdown(p):this.child(p));
       }
-      html+='<footer>Rodinné úlohy · 0.7.1</footer></div>';
+      html+='<footer>Rodinné úlohy · 0.8.0</footer></div>';
       this.patchView('<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>',!!preserveView);
       this.updateClocks();
       if(this._busy)this.shadowRoot.querySelectorAll('button').forEach(b=>{b.disabled=true;});
@@ -604,6 +616,7 @@
     .avatar{height:64px;width:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:19px;background:#304852;color:#8adcf2;font-size:30px;font-weight:bold;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
     .task-deadline{font-size:.77em;font-weight:400;color:#a9bac2;display:inline-block}.point-current{font-weight:750;color:#92e5a9}.point-current.late{color:#ffd27d}.point-current.penalty{color:#f5a6a1}.point-option{display:inline-block}.hero.with-clock{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.4fr) auto}.header-clock{text-align:center;min-width:0;overflow:hidden}.header-clock span{display:inline-block;font:600 48px monospace;line-height:1.15;white-space:nowrap;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#e3f7ff}.countdown-board{display:flex;gap:14px;margin-top:18px}.countdown-board.vertical{flex-direction:column}.countdown-board.horizontal{flex-direction:row;flex-wrap:wrap}.countdown-tile{background:#1b2b32;border:1px solid #355461;border-radius:20px;padding:24px;text-align:center;min-width:0}.horizontal .countdown-tile{flex:1 1 260px}.countdown-value{font:600 48px monospace;color:#84e2cf;margin:18px 0 8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.countdown-value.overdue{color:#ffd27d}.day-group>summary{font-weight:650}.task .actions{max-width:42%}
     @media(max-width:520px){.hero.with-clock{grid-template-columns:48px minmax(0,1fr) auto}.header-clock{grid-column:1 / -1;grid-row:2}.countdown-value{font-size:38px}.countdown-tile{padding:18px 10px}}
+    .countdown-actions{justify-content:center;margin-top:18px;max-width:none}.countdown-value.pending{font:600 24px Arial,sans-serif}.reward-task-checks{display:block}
     .grow{flex:1;min-width:0}h2,h3{margin:0 0 6px;overflow-wrap:anywhere}h2{font-size:25px}h3{font-size:19px;font-weight:650}h4{display:flex;justify-content:space-between;color:#b9c9cf;margin:24px 2px 12px;font-size:14px}h4 span{color:#6ecfe8}
     .balance{text-align:right}.balance b{font-size:34px;white-space:nowrap}.balance small{display:block;color:#a8bbc4;font-size:12px;margin-top:4px}.muted,small{color:#a9bac2;font-size:13px;line-height:1.5}
     .task{display:flex;align-items:center;gap:14px;padding:18px 15px;margin:10px 0;background:#202a2f;border:1px solid #34434a;border-left:4px solid #6594a4;border-radius:18px}.task-icon{font-size:30px;width:40px;text-align:center;flex-shrink:0}.task.done{border-left-color:#72cd8d;background:#1c2b24}.task.done h3,.status-icon{color:#87dca0}.task.exempt{opacity:.65}.task.missed{border-left-color:#bd7770}

@@ -1,17 +1,22 @@
-## Nové v 0.7.1
+## Nové v 0.8.0
 
-Oprava obnovovania všetkých režimov karty: detský, rodičovský, štatistiky a odpočet.
+- Pri odpočte je tlačidlo Splniť so symbolom bodov konkrétneho účastníka.
+- Rodič prihlásený ako správca HA môže priamo z odpočtu ospravedlniť nesplnenú úlohu,
+  uznať plné body po termíne a schváliť alebo vrátiť čakajúce splnenie.
+  Čakajúce splnenie zostáva v rodičovskom odpočte viditeľné s textom Čaká na rodiča.
+  Deti rodičovské tlačidlá nevidia; oprávnenia naďalej overuje server.
+- Odmeny za úlohy a body + úlohy možno prepojiť s viacerými úlohami:
+  **Všetky vybrané (AND)** alebo **Stačí jedna (OR)**.
+- Na detskej karte odmeny vidno názvy podmienok aj to, ktoré sú už splnené.
+- Existujúca odmena s jednou úlohou zostáva platná. Nové žiadosti uchovajú presné
+  splnenia, na ktoré sú naviazané; pri ich vrátení sa žiadosť zruší a rezervácia vráti.
+- Opakované vyžiadanie tej istej odmeny pre rovnaké splnenia je blokované, aj keď
+  dieťa pri OR dodatočne splní druhú alternatívu v rovnakom aktívnom intervale.
 
-- Pravidelné načítanie údajov každých 30 sekúnd už nevymieňa celú kartu.
-  Aktualizujú sa iba zmenené časti; hodiny zostávajú pripojené a zachovajú veľkosť.
-- Zachováva sa pozícia posunu stránky aj vnorených kontajnerov dashboardu.
-- Rozbalené/zbalené zoznamy zostávajú pri obnovení zachované.
-- Dokončenie načítania na pozadí neprepíše práve rozpracovaný formulár.
-- Body, harmonogramy, notifikácie a nastavenia kariet sa nemenia.
+Aktualizácia: HACS → 0.8.0 → reštart HA → obnovenie dashboardu (pätička 0.8.0).
+Notifikačnú automatizáciu ani konfiguráciu odpočítavacej karty netreba meniť.
+Podmienky odmeny sa upravujú cez Rodič → Odmeny → Upraviť → Súvisiace úlohy.
 
-Aktualizácia: HACS → 0.7.1 → reštart HA → úplne obnoviť dashboard na každom zariadení.
-V pätičke karty musí byť 0.7.1. Notifikačnú automatizáciu netreba meniť.
-
-Regresné testy v Chromiu overujú opakované obnovenie všetkých štyroch režimov,
-identitu a veľkosť hodín, posun dokumentu aj vnoreného kontajnera, rozbalené zoznamy,
-skutočnú zmenu bodov a zachovanie rozpísaného formulára. Fyzický M2 nie je súčasťou testov.
+Overenie: 163 Python testov, test logiky karty, syntax JS a ZIP; vydanie je podmienené
+aj testami v Chromiu s maketou HA vrátane tlačidiel odpočtu, rodičovských oprávnení,
+editora odmien a zachovania posunu. Fyzický M2 a živý HA nie sú súčasťou testov.

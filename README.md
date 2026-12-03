@@ -12,6 +12,11 @@ Bez závislosti od ChoreOps, ďalšieho servera alebo platenej služby.
 
 **[Inštalácia a aktualizácie](docs/INSTALACIA.md)** · **[Podrobný návod](docs/POUZIVANIE.md)** · **[Príklady kariet](examples)** · **[História verzií](CHANGELOG.md)**
 
+## Nové v 0.8.0
+
+Splnenie a rodičovské ovládanie priamo pri odpočte. Odmeny s viacerými úlohami
+a logikou **všetky / stačí jedna**. [Podrobný návod](docs/POUZIVANIE.md).
+
 ## Nové v 0.7.1
 
 Oprava preblikávania hodín a straty pozície posunu pri pravidelnom obnovovaní kariet.
