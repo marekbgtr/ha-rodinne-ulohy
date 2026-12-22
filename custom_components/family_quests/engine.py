@@ -100,6 +100,12 @@ class Engine:
         return [p for p, info in self.s["people"].items()
                 if info["active"] and (task["everyone"] or p in task["people"])]
 
+    def set_holidays(self, args, now, actor):
+        self.s["holidays"] = flag(args.get("enabled"), "Prázdninový režim")
+
+    def paused(self, task):
+        return self.s.get("holidays", False) and not task.get("during_holidays", True)
+
     def scheduled(self, task, day):
         if not task["active"] or day < date.fromisoformat(task["start"]):
             return False
@@ -175,6 +181,7 @@ class Engine:
         members = {p: {"submitted": None, "confirmed": False, "exempt": False,
                        "exempt_reason": "", "award": None, "penalty": None} for p in people}
         self.s["occurrences"][oid] = {
+            **({"paused": True} if self.paused(task) else {}),
             "id": oid, "day": period.isoformat(), "task": deepcopy(task), "members": members,
             "available_from": max(task["start"], self.s.get("tracking_start") or task["start"], period.isoformat() if frequency in ("weekly", "weekend") else task["start"]),
             "winner": None, "group_award": None,
@@ -198,7 +205,15 @@ class Engine:
             day += timedelta(days=1)
         self.s["last_day"] = today.isoformat()
         for occ in self.s["occurrences"].values():
+            # Freeze the holiday decision at cutoff, including after HA downtime.
             if not occ["cutoff"] or now < datetime.fromisoformat(occ["cutoff"]):
+                task = self.s["tasks"].get(occ["task"]["id"], occ["task"])
+                if self.paused(task):
+                    occ["paused"] = True
+                else:
+                    occ.pop("paused", None)
+                continue
+            if occ.get("paused"):
                 continue
             for pid, member in occ["members"].items():
                 if occ["task"]["frequency"] == "repeat":
@@ -249,7 +264,7 @@ class Engine:
         pid = args["person"]
         self.person(pid, active=True)
         occ, m = self.occurrence(args["occurrence"], pid)
-        require(self.current(occ, now), "Úloha nie je v aktuálnom období.")
+        require(not occ.get("paused") and self.current(occ, now), "Úloha nie je v aktuálnom období.")
         require(not m["exempt"], "Úloha je ospravedlnená.")
         if occ["task"]["frequency"] == "repeat":
             self.complete_repeat(occ, pid, now, actor)
@@ -352,11 +367,22 @@ class Engine:
         member["exempt_reason"] = ""
         # apply() immediately re-evaluates any overdue penalty, exactly once.
 
+    def approve_late(self, args, now, actor):
+        occ, member = self.occurrence(args["occurrence"], args["person"])
+        require(occ["task"]["frequency"] in ("daily", "once", "weekend") and
+                now > datetime.fromisoformat(occ["due"]), "Termín ešte neuplynul.")
+        require(not member["submitted"], "Úloha už bola odovzdaná.")
+        self.parent_credit(args, now, actor, False)
+
     def approve_full(self, args, now, actor):
+        self.parent_credit(args, now, actor, True)
+
+    def parent_credit(self, args, now, actor, full):
         occ, member = self.occurrence(args["occurrence"], args["person"])
         require(occ["task"]["frequency"] != "repeat", "Opakované splnenia majú vždy plné body; použi Schváliť.")
         require(not member["exempt"], "Najprv zruš ospravedlnenie.")
         require(occ["task"]["mode"] != "first" or occ["winner"] in (None, args["person"]), "Úlohu už získal iný účastník.")
+        require(not occ.get("paused") or member["submitted"], "Úloha má prázdniny.")
         if member.get("full_points") and member["confirmed"]:
             return
         if occ["task"]["mode"] == "together":
@@ -369,8 +395,9 @@ class Engine:
             member["penalty"] = None
         member["submitted"] = member["submitted"] or now.isoformat()
         member["confirmed"] = True
-        member["full_points"] = True
-        member["full_points_by"] = {"actor": actor, "at": now.isoformat()}
+        if full:
+            member["full_points"] = True
+            member["full_points_by"] = {"actor": actor, "at": now.isoformat()}
         if occ["task"]["mode"] == "first":
             occ["winner"] = args["person"]
         self.settle(occ, now, actor)
@@ -420,7 +447,7 @@ class Engine:
     def stats_members(self, pid):
         for occ in self.s["occurrences"].values():
             member = occ["members"].get(pid)
-            if not member:
+            if not member or (occ.get("paused") and not member["submitted"]):
                 continue
             if occ["task"]["frequency"] != "repeat":
                 yield occ, member
@@ -493,6 +520,7 @@ class Engine:
                 "group": text(args.get("group", ""), "Rutina", 50, empty=True),
                 "mode": mode, "frequency": frequency, "interval_start": interval_start, "interval_end": interval_end, "days": sorted(set(days)), "people": list(dict.fromkeys(people)),
                 "everyone": everyone, "due": due, "cutoff": cutoff, "date": task_date,
+                "during_holidays": flag(args.get("during_holidays", (old or {}).get("during_holidays", True)), "Aj cez prázdniny"),
                 "points": points, "late_points": late,
                 "repeat_limit": repeat_limit, "repeat_goal": repeat_goal, "repeat_gap": repeat_gap,
                 "penalty": 0 if mode == "first" or frequency == "ongoing" else integer(args.get("penalty", 0), "Postih"),
@@ -842,7 +870,7 @@ class Engine:
         return result
 
     def apply(self, action, args, now, actor, admin):
-        allowed = PUBLIC_ACTIONS | {"set_notifications", "approve_pending", "return_reward", "unexempt", "approve_full", "set_statistics", "save_person", "save_task", "save_reward", "approve", "undo", "exempt", "adjust", "reverse_adjustment", "decide_reward", "set_group_order", "reset_progress"}
+        allowed = PUBLIC_ACTIONS | {"set_holidays", "approve_late", "set_notifications", "approve_pending", "return_reward", "unexempt", "approve_full", "set_statistics", "save_person", "save_task", "save_reward", "approve", "undo", "exempt", "adjust", "reverse_adjustment", "decide_reward", "set_group_order", "reset_progress"}
         require(action in allowed, "Neznáma akcia.")
         require(admin or action in PUBLIC_ACTIONS, "Táto akcia je iba pre správcu Home Assistanta.")
         getattr(self, action)(args, now, actor)
@@ -867,6 +895,10 @@ class Engine:
                        if self.current(o, now) or (admin and
                            (o["day"] >= (today - timedelta(days=7)).isoformat() or
                             any(m["submitted"] and not m["confirmed"] for m in o["members"].values())))]
+        for o in occurrences:
+            if o.get("paused"):
+                o["members"] = {pid: m for pid, m in o["members"].items() if m["submitted"]}
+        occurrences = [o for o in occurrences if o["members"]]
         requests = list(self.s["requests"].values())
         recent_ids = {r["id"] for r in requests[-100:]}
         requests = [deepcopy(r) for r in requests if r["id"] in recent_ids or r["status"] in ("pending", "funding") or (admin and r["status"] == "approved")]
@@ -877,6 +909,7 @@ class Engine:
         for occ in occurrences:
             occ["current"] = self.current(occ, now)
         return {"version": self.s["version"], "admin": admin,
+                "holidays": self.s.get("holidays", False),
                 "ha_notifications": self.s.get("ha_notifications", True),
                 "reward_checks": {p: {r["id"]: self.reward_state(r, p, now) for r in self.s["rewards"].values() if r["kind"] != "points"} for p in self.s["people"]},
                 "reward_links": {p: {r["id"]: self.reward_link(r, p, now) for r in self.s["rewards"].values() if r["kind"] != "points"} for p in self.s["people"]}, "today": today.isoformat(),

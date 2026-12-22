@@ -1,3 +1,9 @@
+## 0.9.0
+
+V Nastaveniach zapni prázdninový režim. Pri školských úlohách zruš voľbu Plniť aj cez prázdniny. Už odovzdané splnenia zostávajú zachované. Neodovzdané úlohy s uzávierkou počas prázdnin sú bez postihu. Termíny sa neposúvajú.
+
+Po termíne môže správca uznať neskoré splnenie aj po uzávierke alebo priznať plné body.
+
 # História verzií
 
 ## Nové v 0.8.1

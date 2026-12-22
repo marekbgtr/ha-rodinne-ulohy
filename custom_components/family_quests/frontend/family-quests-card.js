@@ -1,4 +1,4 @@
-/* Rodinné úlohy 0.8.1 — dependency-free Lovelace card. */
+/* Rodinné úlohy 0.9.0 — dependency-free Lovelace card. */
 (function () {
   "use strict";
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -138,7 +138,8 @@
         if(this._data.admin) {
           if(status==='approval')controls+=button('Schváliť','approve',attrs,'positive');
           var late=this.now()>Date.parse(o.due), needsFull=!m.full_points&&(m.submitted?Date.parse(m.submitted)>Date.parse(o.due)&&o.task.late_points<o.task.points:late||status==='missed');
-          if(needsFull)controls+=button('Uznať za plné body','approve_full',attrs,'positive');
+          if(needsFull && late && !m.submitted && ['daily','once','weekend'].indexOf(o.task.frequency)>=0) controls+=button('Uznať neskoro ('+o.task.late_points+' b.)','approve_late',attrs,'positive');
+        if(needsFull)controls+=button('Uznať za plné body','approve_full',attrs,'positive');
           if(!m.submitted)controls+=button('Ospravedlniť','exempt',attrs,'quiet');
           else controls+=button('Vrátiť','undo',attrs,'quiet');
         }
@@ -201,6 +202,7 @@
       var controls = '';
       if (admin) {
         if (m.exempt) controls += button('Zrušiť ospravedlnenie','unexempt',data,'quiet');
+        if(needsFull && late && !m.submitted && ['daily','once','weekend'].indexOf(occ.task.frequency)>=0) controls+=button('Uznať neskoro ('+occ.task.late_points+' b.)','approve_late',data,'positive');
         if (needsFull) controls += button('Uznať za plné body','approve_full',data,'positive');
         if (status === "approval") controls += button('Schváliť', 'approve', data, 'positive');
         if (m.submitted) controls += button('↶ Vrátiť', 'undo', data, 'quiet');
@@ -209,6 +211,7 @@
       else controls = '<span class="status-icon" aria-label="' + esc(labels[status]) + '">' + (status === "done" ? tokenIcon(p.symbol,true) : stateIcon(status)) + '</span>';
       if (!admin && this._data.admin) {
         if (status === 'approval') controls += button('Schváliť','approve',data,'positive');
+        if(needsFull && late && !m.submitted && ['daily','once','weekend'].indexOf(occ.task.frequency)>=0) controls+=button('Uznať neskoro ('+occ.task.late_points+' b.)','approve_late',data,'positive');
         if (needsFull) controls += button('Uznať za plné body','approve_full',data,'positive');
         if(m.exempt)controls+=button('Zrušiť ospravedlnenie','unexempt',data,'quiet');
         else if(!m.submitted&&status!=='other')controls+=button('Ospravedlniť','exempt',data,'quiet');
@@ -343,6 +346,7 @@
     settings() {
       var order=this._data.group_order || [];
       var html='<h4>Štatistiky na detskej karte</h4><p class="hint">Zapni ich iba tým účastníkom, ktorým chceš zobrazovať týždenné vyhodnotenie. Rodičovský prehľad zostáva dostupný.</p>'+this._data.people.map(p=>'<div class="task"><div class="grow"><b>'+esc(p.name)+'</b><small> · '+(p.show_statistics?'Sprístupnené':'Skryté')+'</small></div>'+button(p.show_statistics?'Skryť':'Sprístupniť','statistics-toggle',attr('pid',p.id),p.show_statistics?'quiet':'positive')+'</div>').join('');
+      html='<h4>Prázdninový režim · '+(this._data.holidays?'zapnutý':'vypnutý')+'</h4>'+button(this._data.holidays?'Vypnúť prázdniny':'Zapnúť prázdniny','holidays-toggle','','positive')+'<p class="hint">Úlohy bez voľby „Plniť aj cez prázdniny“ sa skryjú a počas prázdnin sa za ne neudelí postih. Rozbehnuté termíny sa neposúvajú.</p>'+html;
       var notifications=this._data.ha_notifications!==false;
       html+='<h4>Hodiny v hlavičke</h4>'+this._data.people.map(p=>'<div class="task"><div class="grow"><b>'+esc(p.name)+'</b><small> · '+esc(p.clock_mode==='off'?'Vypnuté':p.clock_mode==='manual'?p.clock_size+' px':'Automatická veľkosť')+'</small></div>'+button('Nastaviť','edit-person',attr('id',p.id))+'</div>').join('');
       html+='<h4>Upozornenia v HA</h4><p class="hint">Súhrn čakajúcich úloh a odmien v paneli upozornení. Mobilné automatizácie fungujú nezávisle.</p>'+button(notifications?'Vypnúť upozornenia v HA':'Zapnúť upozornenia v HA','notifications-toggle','',notifications?'quiet':'positive');
@@ -432,6 +436,7 @@
           var dayOptions={};days.forEach((d,i)=>dayOptions[i]=d);
           body+='<div class="form-grid">'+select('Od dňa','interval_start',v.interval_start==null?4:v.interval_start,dayOptions)+select('Do dňa','interval_end',v.interval_end==null?6:v.interval_end,dayOptions)+'</div><p class="hint">Stačí jedno splnenie počas súvislého intervalu. Termín a uzávierka platia v posledný deň. Opakuje sa každý týždeň; interval môže prechádzať cez nedeľu.</p>';
         }
+        body+=check('Plniť aj cez prázdniny','during_holidays',v.during_holidays!==false);
         if(freq==='weekly') body+='<p class="hint">Jedno splnenie od pondelka do nedele. Uzavrie sa na konci nedele, bez neskorých bodov.</p>';
         if(freq==='ongoing') body+='<p class="hint">Zostáva otvorená do splnenia, bez termínu a bez postihu.</p>';
         if(freq==='once') body+=field('Konečný dátum','date',v.date||this._data.today,'date','required')+'<p class="hint">Dostupná ihneď až do uzávierky v zadaný dátum.</p>';
@@ -461,7 +466,7 @@
       var defaults={name:'',icon:'✓',group:'',mode:'independent',frequency:'daily',date:this._data.today,due:'19:45',cutoff:'22:00',points:1,late_points:0,penalty:0,repeat_limit:4,repeat_goal:0,repeat_gap:5,interval_start:4,interval_end:6};
       Object.keys(defaults).forEach(n=>{data[n]=fd.has(n)?fd.get(n):(old[n]==null?defaults[n]:old[n]);});
       ['points','late_points','penalty','repeat_limit','repeat_goal','repeat_gap','interval_start','interval_end'].forEach(n=>data[n]=Number(data[n]));
-      ['everyone','approval','split','active'].forEach(n=>data[n]=fd.has(n));
+      ['during_holidays','everyone','approval','split','active'].forEach(n=>data[n]=fd.has(n));
       data.people=fd.getAll('people');
       data.days=['daily','repeat'].indexOf(old.frequency||'daily')>=0?fd.getAll('days').map(Number):(old.days||[0,1,2,3,4,5,6]);
       return data;
@@ -500,6 +505,11 @@
       if(a==='withdraw') {if(window.confirm('Vrátiť všetky tvoje príspevky z tohto zbierania?'))this.act('withdraw_contribution',{person:d.pid,request:d.id});return;}
       if(a==='cancel-pool') {if(window.confirm('Zrušiť spoločné zbieranie a vrátiť každému jeho príspevky?'))this.act('decide_reward',{request:d.id,decision:'reject'});return;}
       if(a==='statistics-toggle') {this.act('set_statistics',{person:d.pid,enabled:!this.person(d.pid).show_statistics});return;}
+      if(a==='holidays-toggle'){this.act('set_holidays',{enabled:!this._data.holidays});return;}
+      if(a==='approve_late'){
+        if(window.confirm('Uznať neskoré splnenie? Prípadný postih sa vráti.'))this.act(a,{occurrence:d.oid,person:d.pid});
+        return;
+      }
       if(a==='unexempt'||a==='approve_full') {
         var message=a==='unexempt'?'Zrušiť ospravedlnenie? Po uzávierke sa znovu vyhodnotí prípadný postih. Pri spoločnej úlohe sa vráti skupinová odmena.':'Uznať úlohu za plné body aj po termíne? Prípadný postih sa vráti. Pri spoločnom delení stále platia pravidlá spoločnej odmeny.';
         if(window.confirm(message))this.act(a,{occurrence:d.oid,person:d.pid,attempt:d.attempt});return;
@@ -599,7 +609,7 @@
         html+=overview?'<div class="hero"><div class="grow"><h2>Všetci účastníci</h2><div class="muted">Spoločný rodinný prehľad</div></div><div class="header-clock grow"><span data-clock data-size="100">'+esc(this.clockText())+'</span></div></div>':this.header(p,admin);
         html+=this._editor?this.editor():(admin?this.admin(p):this._config.mode==='stats'?this.statistics(p):this._config.mode==='countdown'?this.countdown(p):this.child(p));
       }
-      html+='<footer>Rodinné úlohy · 0.8.1</footer></div>';
+      html+='<footer>Rodinné úlohy · 0.9.0</footer></div>';
       this.patchView('<style>.task-group-heading{width:100%;text-align:left;margin:12px 0;font-weight:700}.task-settings-group small{display:block}'+FamilyQuestsCard.styles+'</style><ha-card>'+html+'</ha-card>',!!preserveView);
       this.updateClocks();
       if(this._busy)this.shadowRoot.querySelectorAll('button').forEach(b=>{b.disabled=true;});
